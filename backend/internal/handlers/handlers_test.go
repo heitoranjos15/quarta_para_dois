@@ -14,6 +14,7 @@ import (
 	"quarta-para-dois/backend/internal/aggregation"
 	"quarta-para-dois/backend/internal/games"
 	"quarta-para-dois/backend/internal/nflverse"
+	"quarta-para-dois/backend/internal/weather"
 )
 
 type mockPlaysSource struct {
@@ -63,6 +64,38 @@ func (f *fakeGameService) Game(_ context.Context, id string) (games.Game, error)
 		}
 	}
 	return games.Game{}, games.ErrNotFound
+}
+
+func (f *fakeGameService) GameDetail(ctx context.Context, id string) (games.GameDetail, error) {
+	g, err := f.Game(ctx, id)
+	if err != nil {
+		return games.GameDetail{}, err
+	}
+	return games.GameDetail{
+		Game:      g,
+		Officials: []games.Official{{Name: "Ref One", Position: "Referee"}},
+		Odds:      &games.Odds{Provider: "ESPN BET", Closed: true},
+	}, nil
+}
+
+func (f *fakeGameService) Injuries(ctx context.Context, id string) (games.GameInjuries, error) {
+	if _, err := f.Game(ctx, id); err != nil {
+		return games.GameInjuries{}, err
+	}
+	return games.GameInjuries{
+		Report: games.InjuryReport{
+			Status: "available",
+			Home:   []games.ReportedPlayer{{Name: "A B", Position: "QB", Injury: "Knee", ReportStatus: "Out"}},
+			Away:   []games.ReportedPlayer{},
+		},
+	}, nil
+}
+
+func (f *fakeGameService) Weather(ctx context.Context, id string) (games.GameWeather, error) {
+	if _, err := f.Game(ctx, id); err != nil {
+		return games.GameWeather{}, err
+	}
+	return games.GameWeather{Status: "indoors", Hours: []weather.Hour{}}, nil
 }
 
 func testGame() games.Game {
@@ -139,10 +172,11 @@ func setupTestRouter() *chi.Mux {
 		r.Get("/seasons", SeasonsListHandler(gs))
 		r.Get("/seasons/{year}/weeks", SeasonsWeeksHandler(gs))
 		r.Get("/seasons/{year}/weeks/{week}/games", SeasonsGamesHandler(gs))
+		r.Get("/games/{gameID}/injuries", GameInjuriesHandler(gs))
+		r.Get("/games/{gameID}/weather", GameWeatherHandler(gs))
 		r.Get("/games/{gameID}", GameDetailHandler(gs))
 		r.Get("/games/{gameID}/stats", GameStatsHandler(client))
 		r.Get("/games/{gameID}/plays", GamePlaysHandler(client))
-		r.Get("/games/{gameID}/notes", GameNotesHandler(gs))
 		r.Get("/teams/{abbr}/games", TeamGamesHandler(gs))
 	})
 	return r
@@ -196,10 +230,62 @@ func TestGameDetailHandler(t *testing.T) {
 	router.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusOK, w.Code)
-	var resp APIResponse[games.Game]
-	_ = json.Unmarshal(w.Body.Bytes(), &resp)
-	assert.NotNil(t, resp.Data)
+	var resp APIResponse[games.GameDetail]
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	assert.Equal(t, "2024_01_DEN_LAC", resp.Data.GameID)
+	assert.Equal(t, []games.Official{{Name: "Ref One", Position: "Referee"}}, resp.Data.Officials)
+	require.NotNil(t, resp.Data.Odds)
+	assert.Equal(t, "ESPN BET", resp.Data.Odds.Provider)
+	assert.True(t, resp.Data.Odds.Closed)
+
+	var raw struct {
+		Data map[string]any `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &raw))
+	assert.Contains(t, raw.Data, "officials")
+	assert.Contains(t, raw.Data, "odds")
+	assert.Contains(t, raw.Data["odds"], "moneyline_home")
+}
+
+func TestGameInjuriesHandler(t *testing.T) {
+	router := setupTestRouter()
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/games/2024_01_DEN_LAC/injuries", nil))
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	var raw struct {
+		Data map[string]any `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &raw))
+	assert.Contains(t, raw.Data, "in_game")
+	assert.Nil(t, raw.Data["in_game"])
+	report, ok := raw.Data["report"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, "available", report["status"])
+	assert.Equal(t, []any{}, report["away"])
+
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/games/2024_01_XXX_YYY/injuries", nil))
+	assert.Equal(t, http.StatusNotFound, w.Code)
+}
+
+func TestGameWeatherHandler(t *testing.T) {
+	router := setupTestRouter()
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/games/2024_01_DEN_LAC/weather", nil))
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	var raw struct {
+		Data map[string]any `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &raw))
+	assert.Equal(t, "indoors", raw.Data["status"])
+	assert.Equal(t, []any{}, raw.Data["hours"])
+	assert.Contains(t, raw.Data, "roof_pending")
+
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/games/2024_01_XXX_YYY/weather", nil))
+	assert.Equal(t, http.StatusNotFound, w.Code)
 }
 
 func TestGameStatsHandler(t *testing.T) {
@@ -269,32 +355,6 @@ func TestGamePlaysHandler_SnakeCaseKeys(t *testing.T) {
 	require.NoError(t, json.Unmarshal(b, &drive))
 	assert.ElementsMatch(t, []string{"drive_id", "start_yardline", "end_yardline", "yards", "play_count", "result", "top_ns"},
 		keys(drive))
-}
-
-func TestGameNotesHandler(t *testing.T) {
-	router := setupTestRouter()
-	req := httptest.NewRequest(http.MethodGet, "/api/games/2024_01_DEN_LAC/notes", nil)
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-	var resp APIResponse[GameNotes]
-	_ = json.Unmarshal(w.Body.Bytes(), &resp)
-	assert.Equal(t, GameNotes{Stadium: "SoFi Stadium", Roof: "dome", Surface: "turf", Indoor: true}, resp.Data)
-}
-
-func TestGameNotesHandler_NoPlaceholders(t *testing.T) {
-	router := setupTestRouter()
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/games/2024_01_DEN_LAC/notes", nil))
-
-	var raw struct {
-		Data map[string]any `json:"data"`
-	}
-	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &raw))
-	assert.NotContains(t, raw.Data, "vegas")
-	assert.NotContains(t, raw.Data, "condition")
-	assert.ElementsMatch(t, []string{"stadium", "roof", "surface", "indoor"}, keys(raw.Data))
 }
 
 func keys(m map[string]any) []string {

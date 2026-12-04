@@ -36,10 +36,18 @@ export function useGameInfo(gameId: string) {
   return useGame(gameId);
 }
 
-export function useGameNotes(gameId: string) {
+export function useGameInjuries(gameId: string) {
   return useQuery({
-    queryKey: ['gameNotes', gameId],
-    queryFn: () => api.getGameNotes(gameId),
+    queryKey: ['gameInjuries', gameId],
+    queryFn: () => api.getGameInjuries(gameId),
+    enabled: !!gameId,
+  });
+}
+
+export function useGameWeather(gameId: string) {
+  return useQuery({
+    queryKey: ['gameWeather', gameId],
+    queryFn: () => api.getGameWeather(gameId),
     enabled: !!gameId,
   });
 }

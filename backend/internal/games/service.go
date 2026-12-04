@@ -11,6 +11,7 @@ import (
 
 	"quarta-para-dois/backend/internal/espn"
 	"quarta-para-dois/backend/internal/nflverse"
+	"quarta-para-dois/backend/internal/weather"
 )
 
 var ErrNotFound = errors.New("game not found")
@@ -32,6 +33,7 @@ type Game struct {
 	Indoor    bool   `json:"indoor"`
 	Roof      string `json:"roof,omitempty"`
 	Surface   string `json:"surface,omitempty"`
+	StadiumID string `json:"stadium_id,omitempty"`
 }
 
 type IndexSource interface {
@@ -41,16 +43,27 @@ type IndexSource interface {
 type ESPNSource interface {
 	Scoreboard(ctx context.Context, season, seasonType, week int) ([]espn.Event, error)
 	TeamSchedule(ctx context.Context, nflverseAbbr string, season int) ([]espn.Event, error)
+	Summary(ctx context.Context, espnID string) (espn.Summary, error)
+}
+
+type InjurySource interface {
+	Injuries(ctx context.Context, season int) ([]nflverse.Injury, error)
+}
+
+type WeatherSource interface {
+	Hourly(ctx context.Context, q weather.Query, ttl time.Duration) ([]weather.Hour, error)
 }
 
 type Service struct {
 	ix  IndexSource
 	es  ESPNSource
+	inj InjurySource
+	wx  WeatherSource
 	now func() time.Time
 }
 
-func NewService(ix IndexSource, es ESPNSource) *Service {
-	return &Service{ix: ix, es: es, now: time.Now}
+func NewService(ix IndexSource, es ESPNSource, inj InjurySource, wx WeatherSource) *Service {
+	return &Service{ix: ix, es: es, inj: inj, wx: wx, now: time.Now}
 }
 
 func (s *Service) Seasons(ctx context.Context) ([]int, error) {
@@ -182,7 +195,7 @@ func toGame(ix *nflverse.GameIndex, e espn.Event, season, week int) Game {
 	if ref, ok := ix.ByESPNID(e.ID); ok {
 		g.GameID, g.Season, g.Week, g.GameType = ref.GameID, ref.Season, ref.Week, ref.GameType
 		g.HomeTeam, g.AwayTeam = ref.HomeTeam, ref.AwayTeam
-		g.Roof, g.Surface = ref.Roof, ref.Surface
+		g.Roof, g.Surface, g.StadiumID = ref.Roof, ref.Surface, ref.StadiumID
 		if g.Stadium == "" {
 			g.Stadium = ref.Stadium
 		}
@@ -214,6 +227,7 @@ func fromRef(ref nflverse.GameRef, now time.Time) Game {
 		Indoor:    ref.Roof == "dome" || ref.Roof == "closed",
 		Roof:      ref.Roof,
 		Surface:   ref.Surface,
+		StadiumID: ref.StadiumID,
 	}
 	if !ref.Kickoff.IsZero() {
 		g.Kickoff = ref.Kickoff.Format(time.RFC3339)

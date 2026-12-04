@@ -1,7 +1,9 @@
 import ky from 'ky';
 import type {
   Game,
-  GameNotes,
+  GameDetail,
+  GameInjuries,
+  GameWeather,
   TeamComparisonStatsAPI,
   PlayByPlayResponseAPI,
   DriveSummaryResponseAPI,
@@ -36,7 +38,7 @@ export const getGames = (season: number, week: number) =>
 export const getGame = (gameId: string) =>
   api
     .get(`api/games/${gameId}`)
-    .json<APIResponse<Game>>()
+    .json<APIResponse<GameDetail>>()
     .then(extractData);
 
 export const getGameStats = (gameId: string) =>
@@ -60,10 +62,16 @@ export const getPlays = (
       return quarters.flatMap((q) => q.plays.map(mapPlayDetail));
     });
 
-export const getGameNotes = (gameId: string) =>
+export const getGameInjuries = (gameId: string) =>
   api
-    .get(`api/games/${gameId}/notes`)
-    .json<APIResponse<GameNotes>>()
+    .get(`api/games/${gameId}/injuries`)
+    .json<APIResponse<GameInjuries>>()
+    .then(extractData);
+
+export const getGameWeather = (gameId: string) =>
+  api
+    .get(`api/games/${gameId}/weather`)
+    .json<APIResponse<GameWeather>>()
     .then(extractData);
 
 export const getDrives = (gameId: string) =>

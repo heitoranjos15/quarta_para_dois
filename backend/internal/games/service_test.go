@@ -45,6 +45,10 @@ func (f *fakeESPN) TeamSchedule(context.Context, string, int) ([]espn.Event, err
 	return f.team, nil
 }
 
+func (f *fakeESPN) Summary(context.Context, string) (espn.Summary, error) {
+	return espn.Summary{}, nil
+}
+
 func sampleIndex(t *testing.T) fakeIndex {
 	t.Helper()
 	fh, err := os.Open("../nflverse/testdata/games_sample.csv")
@@ -91,7 +95,7 @@ func ids(gs []Game) []string {
 }
 
 func TestService_Week_UsesNflverseIDs(t *testing.T) {
-	svc := NewService(sampleIndex(t), newFake(t))
+	svc := NewService(sampleIndex(t), newFake(t), fakeInjuries{}, &fakeWeather{})
 
 	gs, err := svc.Week(context.Background(), 2026, 6)
 	require.NoError(t, err)
@@ -115,7 +119,7 @@ func TestService_Week_UnmatchedEventStillListed(t *testing.T) {
 		ID: "999", Week: 6, Status: espn.StatusScheduled, HomeAbbr: "LAR", AwayAbbr: "WSH",
 		Kickoff: time.Date(2026, 10, 25, 17, 0, 0, 0, time.UTC),
 	}}
-	svc := NewService(sampleIndex(t), f)
+	svc := NewService(sampleIndex(t), f, fakeInjuries{}, &fakeWeather{})
 
 	gs, err := svc.Week(context.Background(), 2026, 6)
 
@@ -132,7 +136,7 @@ func TestService_Game_UnmatchedEventPageLoads(t *testing.T) {
 	f.scoreboards[[3]int{2026, 2, 6}] = []espn.Event{{
 		ID: "999", Week: 6, Status: espn.StatusScheduled, HomeAbbr: "LAR", AwayAbbr: "WSH",
 	}}
-	svc := NewService(sampleIndex(t), f)
+	svc := NewService(sampleIndex(t), f, fakeInjuries{}, &fakeWeather{})
 
 	g, err := svc.Game(context.Background(), "2026_06_WAS_LA")
 
@@ -142,7 +146,7 @@ func TestService_Game_UnmatchedEventPageLoads(t *testing.T) {
 
 func TestService_Game(t *testing.T) {
 	f := newFake(t)
-	svc := NewService(sampleIndex(t), f)
+	svc := NewService(sampleIndex(t), f, fakeInjuries{}, &fakeWeather{})
 
 	g, err := svc.Game(context.Background(), "2026_06_DAL_GB")
 	require.NoError(t, err)
@@ -157,7 +161,7 @@ func TestService_Game(t *testing.T) {
 }
 
 func TestService_Game_NotFound(t *testing.T) {
-	svc := NewService(sampleIndex(t), newFake(t))
+	svc := NewService(sampleIndex(t), newFake(t), fakeInjuries{}, &fakeWeather{})
 
 	_, err := svc.Game(context.Background(), "2026_06_NYG_BUF") // in neither games.csv nor ESPN
 
@@ -167,7 +171,7 @@ func TestService_Game_NotFound(t *testing.T) {
 func TestService_Game_Playoffs(t *testing.T) {
 	f := newFake(t)
 	f.scoreboards[[3]int{2026, 3, 5}] = []espn.Event{{ID: "401873999", Week: 5, Status: espn.StatusScheduled, HomeAbbr: "SF", AwayAbbr: "KC"}}
-	svc := NewService(sampleIndex(t), f)
+	svc := NewService(sampleIndex(t), f, fakeInjuries{}, &fakeWeather{})
 
 	g, err := svc.Game(context.Background(), "2026_22_KC_SF")
 
@@ -178,7 +182,7 @@ func TestService_Game_Playoffs(t *testing.T) {
 
 func TestService_TeamGames_IDs(t *testing.T) {
 	idx := sampleIndex(t)
-	svc := NewService(idx, newFake(t))
+	svc := NewService(idx, newFake(t), fakeInjuries{}, &fakeWeather{})
 
 	gs, err := svc.TeamGames(context.Background(), "WAS", 2026)
 	require.NoError(t, err)
@@ -192,7 +196,7 @@ func TestService_TeamGames_IDs(t *testing.T) {
 }
 
 func TestService_Weeks_PerSeason(t *testing.T) {
-	svc := NewService(sampleIndex(t), newFake(t))
+	svc := NewService(sampleIndex(t), newFake(t), fakeInjuries{}, &fakeWeather{})
 
 	weeks, err := svc.Weeks(context.Background(), 2020)
 	require.NoError(t, err)
@@ -205,7 +209,7 @@ func TestService_Weeks_PerSeason(t *testing.T) {
 
 func TestService_Game_NoESPNIDUsesIndex(t *testing.T) {
 	f := newFake(t)
-	svc := NewService(sampleIndex(t), f)
+	svc := NewService(sampleIndex(t), f, fakeInjuries{}, &fakeWeather{})
 
 	g, err := svc.Game(context.Background(), "2026_07_NYG_NYJ") // empty espn column
 
@@ -220,7 +224,7 @@ func TestService_Game_NoESPNIDUsesIndex(t *testing.T) {
 func TestService_Game_ESPNDownUsesIndex(t *testing.T) {
 	f := newFake(t)
 	f.err = errors.New("espn unavailable")
-	svc := NewService(sampleIndex(t), f)
+	svc := NewService(sampleIndex(t), f, fakeInjuries{}, &fakeWeather{})
 
 	g, err := svc.Game(context.Background(), "2026_06_DAL_GB")
 
@@ -236,7 +240,7 @@ func TestService_Game_ESPNDownUsesIndex(t *testing.T) {
 func TestService_Game_EventMissingFromScoreboardUsesIndex(t *testing.T) {
 	f := newFake(t)
 	f.scoreboards[[3]int{2026, 2, 6}] = nil
-	svc := NewService(sampleIndex(t), f)
+	svc := NewService(sampleIndex(t), f, fakeInjuries{}, &fakeWeather{})
 
 	g, err := svc.Game(context.Background(), "2026_06_DAL_GB")
 

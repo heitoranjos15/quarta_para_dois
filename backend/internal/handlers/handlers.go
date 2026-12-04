@@ -23,6 +23,9 @@ type GameService interface {
 	Weeks(ctx context.Context, season int) ([]int, error)
 	Week(ctx context.Context, season, week int) ([]games.Game, error)
 	Game(ctx context.Context, gameID string) (games.Game, error)
+	GameDetail(ctx context.Context, gameID string) (games.GameDetail, error)
+	Injuries(ctx context.Context, gameID string) (games.GameInjuries, error)
+	Weather(ctx context.Context, gameID string) (games.GameWeather, error)
 	TeamGames(ctx context.Context, abbr string, season int) ([]games.Game, error)
 }
 
@@ -34,14 +37,6 @@ type APIResponse[T any] struct {
 type Meta struct {
 	Cached bool `json:"cached"`
 	Season int  `json:"season"`
-}
-
-// GameNotes holds only what the sources actually provide; nothing is filled with placeholders.
-type GameNotes struct {
-	Stadium string `json:"stadium"`
-	Roof    string `json:"roof"`
-	Surface string `json:"surface"`
-	Indoor  bool   `json:"indoor"`
 }
 
 type PlaysSource interface {
@@ -155,41 +150,68 @@ func SeasonsGamesHandler(gs GameService) http.HandlerFunc {
 	}
 }
 
-// loadGame validates the game ID and loads the game, writing the error response itself.
-func loadGame(w http.ResponseWriter, r *http.Request, gs GameService) (games.Game, bool) {
-	gameID := chi.URLParam(r, "gameID")
-	if _, _, ok := parseGameID(gameID); !ok {
-		respondError(w, "invalid game id", http.StatusBadRequest)
-		return games.Game{}, false
-	}
-	game, err := gs.Game(r.Context(), gameID)
-	if errors.Is(err, games.ErrNotFound) {
-		respondError(w, "game not found", http.StatusNotFound)
-		return games.Game{}, false
-	}
-	if err != nil {
-		slog.Error("fetch game", "game_id", gameID, "err", err)
-		respondError(w, "failed to fetch game", http.StatusServiceUnavailable)
-		return games.Game{}, false
-	}
-	return game, true
-}
-
 func GameDetailHandler(gs GameService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if game, ok := loadGame(w, r, gs); ok {
-			respond(w, game, false, game.Season, http.StatusOK)
+		gameID := chi.URLParam(r, "gameID")
+		if _, _, ok := parseGameID(gameID); !ok {
+			respondError(w, "invalid game id", http.StatusBadRequest)
+			return
 		}
+		detail, err := gs.GameDetail(r.Context(), gameID)
+		if errors.Is(err, games.ErrNotFound) {
+			respondError(w, "game not found", http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			slog.Error("fetch game", "game_id", gameID, "err", err)
+			respondError(w, "failed to fetch game", http.StatusServiceUnavailable)
+			return
+		}
+		respond(w, detail, false, detail.Season, http.StatusOK)
 	}
 }
 
-func GameNotesHandler(gs GameService) http.HandlerFunc {
+func GameInjuriesHandler(gs GameService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		game, ok := loadGame(w, r, gs)
+		gameID := chi.URLParam(r, "gameID")
+		season, _, ok := parseGameID(gameID)
 		if !ok {
+			respondError(w, "invalid game id", http.StatusBadRequest)
 			return
 		}
-		respond(w, GameNotes{Stadium: game.Stadium, Roof: game.Roof, Surface: game.Surface, Indoor: game.Indoor}, false, game.Season, http.StatusOK)
+		inj, err := gs.Injuries(r.Context(), gameID)
+		if errors.Is(err, games.ErrNotFound) {
+			respondError(w, "game not found", http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			slog.Error("fetch injuries", "game_id", gameID, "err", err)
+			respondError(w, "failed to fetch injuries", http.StatusServiceUnavailable)
+			return
+		}
+		respond(w, inj, false, season, http.StatusOK)
+	}
+}
+
+func GameWeatherHandler(gs GameService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		gameID := chi.URLParam(r, "gameID")
+		season, _, ok := parseGameID(gameID)
+		if !ok {
+			respondError(w, "invalid game id", http.StatusBadRequest)
+			return
+		}
+		wx, err := gs.Weather(r.Context(), gameID)
+		if errors.Is(err, games.ErrNotFound) {
+			respondError(w, "game not found", http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			slog.Error("fetch weather", "game_id", gameID, "err", err)
+			respondError(w, "failed to fetch game", http.StatusServiceUnavailable)
+			return
+		}
+		respond(w, wx, false, season, http.StatusOK)
 	}
 }
 

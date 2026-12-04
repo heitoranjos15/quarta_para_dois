@@ -18,6 +18,7 @@ import (
 	"quarta-para-dois/backend/internal/handlers"
 	"quarta-para-dois/backend/internal/middleware"
 	"quarta-para-dois/backend/internal/nflverse"
+	"quarta-para-dois/backend/internal/weather"
 )
 
 func newLogger(env string, w io.Writer) *slog.Logger {
@@ -63,7 +64,7 @@ func main() {
 		GamesCSVURL:  cfg.GamesCSVURL,
 	})
 	espnClient := espn.NewClient(sharedCache, espn.Options{BaseURL: cfg.ESPNBaseURL})
-	gameService := games.NewService(nflClient, espnClient)
+	gameService := games.NewService(nflClient, espnClient, nflClient, weather.NewClient(sharedCache, weather.Options{}))
 
 	r := chi.NewRouter()
 	r.Use(chimiddleware.RequestID)
@@ -85,7 +86,8 @@ func main() {
 		r.Get("/games/{gameID}/stats", handlers.GameStatsHandler(nflClient))
 		r.Get("/games/{gameID}/plays", handlers.GamePlaysHandler(nflClient))
 		r.Get("/games/{gameID}/drives", handlers.GameDrivesHandler(nflClient))
-		r.Get("/games/{gameID}/notes", handlers.GameNotesHandler(gameService))
+		r.Get("/games/{gameID}/injuries", handlers.GameInjuriesHandler(gameService))
+		r.Get("/games/{gameID}/weather", handlers.GameWeatherHandler(gameService))
 		r.Get("/games/{gameID}", handlers.GameDetailHandler(gameService))
 
 		// Teams
