@@ -24,6 +24,7 @@ type GameService interface {
 	Week(ctx context.Context, season, week int) ([]games.Game, error)
 	Game(ctx context.Context, gameID string) (games.Game, error)
 	GameDetail(ctx context.Context, gameID string) (games.GameDetail, error)
+	Injuries(ctx context.Context, gameID string) (games.GameInjuries, error)
 	TeamGames(ctx context.Context, abbr string, season int) ([]games.Game, error)
 }
 
@@ -166,6 +167,28 @@ func GameDetailHandler(gs GameService) http.HandlerFunc {
 			return
 		}
 		respond(w, detail, false, detail.Season, http.StatusOK)
+	}
+}
+
+func GameInjuriesHandler(gs GameService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		gameID := chi.URLParam(r, "gameID")
+		season, _, ok := parseGameID(gameID)
+		if !ok {
+			respondError(w, "invalid game id", http.StatusBadRequest)
+			return
+		}
+		inj, err := gs.Injuries(r.Context(), gameID)
+		if errors.Is(err, games.ErrNotFound) {
+			respondError(w, "game not found", http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			slog.Error("fetch injuries", "game_id", gameID, "err", err)
+			respondError(w, "failed to fetch injuries", http.StatusServiceUnavailable)
+			return
+		}
+		respond(w, inj, false, season, http.StatusOK)
 	}
 }
 

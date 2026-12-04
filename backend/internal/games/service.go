@@ -45,14 +45,19 @@ type ESPNSource interface {
 	Summary(ctx context.Context, espnID string) (espn.Summary, error)
 }
 
+type InjurySource interface {
+	Injuries(ctx context.Context, season int) ([]nflverse.Injury, error)
+}
+
 type Service struct {
 	ix  IndexSource
 	es  ESPNSource
+	inj InjurySource
 	now func() time.Time
 }
 
-func NewService(ix IndexSource, es ESPNSource) *Service {
-	return &Service{ix: ix, es: es, now: time.Now}
+func NewService(ix IndexSource, es ESPNSource, inj InjurySource) *Service {
+	return &Service{ix: ix, es: es, inj: inj, now: time.Now}
 }
 
 func (s *Service) Seasons(ctx context.Context) ([]int, error) {

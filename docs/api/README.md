@@ -16,6 +16,7 @@ with [swift-openapi-generator](https://github.com/apple/swift-openapi-generator)
 | `GET /api/seasons/{year}/weeks` | `[Int]` weeks (1–18 regular season, 19+ postseason) |
 | `GET /api/seasons/{year}/weeks/{week}/games` | `[Game]` |
 | `GET /api/games/{gameID}` | `GameDetail` (`Game` + `officials` + `odds`) |
+| `GET /api/games/{gameID}/injuries` | `GameInjuries` (`report` + `in_game`) |
 | `GET /api/games/{gameID}/stats` | `TeamComparisonStats` |
 | `GET /api/games/{gameID}/plays?quarter=&drive=` | `[QuarterPlays]` |
 | `GET /api/games/{gameID}/drives` | `DriveSummaryResponse` |
@@ -95,3 +96,23 @@ Errors return a non-2xx status with `{ "error": "game not found" }`.
   }
 }
 ```
+
+`GET /api/games/{gameID}/injuries` returns:
+
+```json
+{
+  "report": {
+    "status": "available",
+    "home": [{ "name": "Jordon Riley", "position": "DT", "injury": "Knee", "report_status": "Doubtful", "practice_status": "Did Not Participate In Practice" }],
+    "away": []
+  },
+  "in_game": {
+    "home": [{ "player": "M.Lloyd", "quarter": 1, "clock": "09:12", "returned": true, "return_quarter": 2, "return_clock": "12:44" }],
+    "away": []
+  }
+}
+```
+
+- `report.status` is `available`, `not_published` (no rows for the game's week yet; `home` and `away` are `[]`) or `not_available` (seasons before 2009). Treat the last two as "no data", not "no injuries".
+- Report players are sorted Out, Doubtful, Questionable, other statuses, then no status; ties by name.
+- `in_game` is `null` before kickoff or when ESPN's play text is unavailable. When present, empty `home`/`away` mean no injuries were noted. Names are as written in play text (e.g. `M.Lloyd`); `return_quarter` is `0` and `return_clock` is `""` when `returned` is false.

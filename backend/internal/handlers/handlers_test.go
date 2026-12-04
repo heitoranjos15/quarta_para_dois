@@ -77,6 +77,19 @@ func (f *fakeGameService) GameDetail(ctx context.Context, id string) (games.Game
 	}, nil
 }
 
+func (f *fakeGameService) Injuries(ctx context.Context, id string) (games.GameInjuries, error) {
+	if _, err := f.Game(ctx, id); err != nil {
+		return games.GameInjuries{}, err
+	}
+	return games.GameInjuries{
+		Report: games.InjuryReport{
+			Status: "available",
+			Home:   []games.ReportedPlayer{{Name: "A B", Position: "QB", Injury: "Knee", ReportStatus: "Out"}},
+			Away:   []games.ReportedPlayer{},
+		},
+	}, nil
+}
+
 func testGame() games.Game {
 	return games.Game{
 		GameID: "2024_01_DEN_LAC", Season: 2024, Week: 1, Status: "final",
@@ -151,6 +164,7 @@ func setupTestRouter() *chi.Mux {
 		r.Get("/seasons", SeasonsListHandler(gs))
 		r.Get("/seasons/{year}/weeks", SeasonsWeeksHandler(gs))
 		r.Get("/seasons/{year}/weeks/{week}/games", SeasonsGamesHandler(gs))
+		r.Get("/games/{gameID}/injuries", GameInjuriesHandler(gs))
 		r.Get("/games/{gameID}", GameDetailHandler(gs))
 		r.Get("/games/{gameID}/stats", GameStatsHandler(client))
 		r.Get("/games/{gameID}/plays", GamePlaysHandler(client))
@@ -222,6 +236,28 @@ func TestGameDetailHandler(t *testing.T) {
 	assert.Contains(t, raw.Data, "officials")
 	assert.Contains(t, raw.Data, "odds")
 	assert.Contains(t, raw.Data["odds"], "moneyline_home")
+}
+
+func TestGameInjuriesHandler(t *testing.T) {
+	router := setupTestRouter()
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/games/2024_01_DEN_LAC/injuries", nil))
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	var raw struct {
+		Data map[string]any `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &raw))
+	assert.Contains(t, raw.Data, "in_game")
+	assert.Nil(t, raw.Data["in_game"])
+	report, ok := raw.Data["report"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, "available", report["status"])
+	assert.Equal(t, []any{}, report["away"])
+
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/games/2024_01_XXX_YYY/injuries", nil))
+	assert.Equal(t, http.StatusNotFound, w.Code)
 }
 
 func TestGameNotesRouteRemoved(t *testing.T) {

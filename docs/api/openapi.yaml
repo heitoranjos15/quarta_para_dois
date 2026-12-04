@@ -149,6 +149,33 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  /api/games/{gameID}/injuries:
+    get:
+      tags: [Games]
+      summary: Get a game's injuries
+      description: |
+        The weekly injury report for both teams plus injuries noted during the game. `report.status`
+        says whether the report is usable: `available`, `not_published` (nflverse has no rows for
+        this game's week yet, so both lists are `[]`) or `not_available` (seasons before 2009).
+        `in_game` is `null` before kickoff and whenever ESPN's play text is unavailable; an empty
+        `home`/`away` inside it means no injuries were noted. An injury source failure is a 503.
+      operationId: getGameInjuries
+      parameters:
+        - $ref: "#/components/parameters/GameID"
+      responses:
+        "200":
+          description: Injury report and in-game injuries
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data: { $ref: "#/components/schemas/GameInjuries" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
   /api/games/{gameID}/stats:
     get:
       tags: [Games]
@@ -407,6 +434,69 @@ components:
                 - $ref: "#/components/schemas/Odds"
                 - type: "null"
               description: "`null` when ESPN has no odds for the game or its summary is unavailable."
+
+    GameInjuries:
+      type: object
+      required: [report, in_game]
+      properties:
+        report: { $ref: "#/components/schemas/InjuryReport" }
+        in_game:
+          oneOf:
+            - $ref: "#/components/schemas/InGameInjuries"
+            - type: "null"
+          description: "`null` before kickoff or when ESPN can't provide play text."
+
+    InjuryReport:
+      type: object
+      required: [status, home, away]
+      properties:
+        status:
+          type: string
+          enum: [available, not_published, not_available]
+        home:
+          type: array
+          description: Sorted Out, Doubtful, Questionable, other statuses, then no status; ties by name. `[]` (never null) unless `available`.
+          items: { $ref: "#/components/schemas/ReportedPlayer" }
+        away:
+          type: array
+          description: Same ordering as `home`.
+          items: { $ref: "#/components/schemas/ReportedPlayer" }
+
+    ReportedPlayer:
+      type: object
+      required: [name, position, injury, report_status, practice_status]
+      properties:
+        name: { type: string, example: Jordon Riley }
+        position: { type: string, example: DT }
+        injury: { type: string, description: "Report injury, else practice injury; `\"\"` if neither.", example: Knee }
+        report_status:
+          type: string
+          description: Game-day designation; `""` when none.
+          enum: [Out, Doubtful, Questionable, ""]
+        practice_status: { type: string, description: 'Practice participation; `""` when none.', example: Did Not Participate In Practice }
+
+    InGameInjuries:
+      type: object
+      required: [home, away]
+      properties:
+        home:
+          type: array
+          description: In play order. `[]` (never null) when none.
+          items: { $ref: "#/components/schemas/InGamePlayer" }
+        away:
+          type: array
+          items: { $ref: "#/components/schemas/InGamePlayer" }
+
+    InGamePlayer:
+      type: object
+      required: [player, quarter, clock, returned, return_quarter, return_clock]
+      properties:
+        player: { type: string, description: As written in ESPN's play text., example: M.Lloyd }
+        quarter: { type: integer, example: 1 }
+        clock: { type: string, example: "09:12" }
+        returned: { type: boolean }
+        return_quarter: { type: integer, description: "`0` when not returned.", example: 2 }
+        return_clock: { type: string, description: '`""` when not returned.', example: "12:44" }
 
     Official:
       type: object
