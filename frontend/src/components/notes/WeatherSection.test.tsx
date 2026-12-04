@@ -1,0 +1,58 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import type { GameWeather } from '../../api/types';
+import { WeatherSection } from './WeatherSection';
+
+const base: GameWeather = { status: 'available', source: 'forecast', roof_pending: false, summary: '', hours: [] };
+
+describe('WeatherSection', () => {
+  it('shows Indoors with no temperatures', () => {
+    render(<WeatherSection weather={{ ...base, status: 'indoors' }} />);
+
+    expect(screen.getByText('Indoors')).toBeInTheDocument();
+    expect(screen.queryByText(/°F/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['not_yet', 'Forecast not available yet'],
+    ['not_available', 'Not available'],
+  ])('%s shows its message', (status, text) => {
+    render(<WeatherSection weather={{ ...base, status }} />);
+
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('flags a pending roof decision', () => {
+    render(<WeatherSection weather={{ ...base, roof_pending: true, summary: 'Cloudy 60°F' }} />);
+
+    expect(screen.getByText('Roof decision pending')).toBeInTheDocument();
+  });
+
+  it('renders the summary verbatim, the source tag and hourly values in US units', () => {
+    render(
+      <WeatherSection
+        weather={{
+          ...base,
+          source: 'observed',
+          summary: 'Clear 48°F → 44°F, wind gusts to 18 mph',
+          hours: [
+            { time: '2026-10-19T00:00:00Z', condition: 'Clear', temperature_f: 48, precipitation_in: 0.1, snowfall_in: 0, wind_mph: 9, gusts_mph: 18 },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Clear 48°F → 44°F, wind gusts to 18 mph')).toBeInTheDocument();
+    expect(screen.getByText('Observed')).toBeInTheDocument();
+    expect(screen.getByText('48°F')).toBeInTheDocument();
+    expect(screen.getByText('9 mph, gusts 18')).toBeInTheDocument();
+    expect(screen.getByText('0.1 in')).toBeInTheDocument();
+  });
+
+  it('invents no values when there are no hours', () => {
+    render(<WeatherSection weather={{ ...base, summary: '' }} />);
+
+    expect(screen.queryByText(/0%/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Clear/)).not.toBeInTheDocument();
+  });
+});

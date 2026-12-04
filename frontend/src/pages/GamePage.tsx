@@ -1,5 +1,5 @@
 import { useParams, Link } from 'react-router-dom';
-import { useGame, useGameNotes } from '../hooks/useGames';
+import { useGame } from '../hooks/useGames';
 import { useGameStats } from '../hooks/useGameStats';
 import { useDrives } from '../hooks/useDrives';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
@@ -8,7 +8,8 @@ import { Tabs, TabPanel } from '../components/ui/Tabs';
 import { TeamComparisonCharts } from '../components/stats/TeamComparisonCharts';
 import { StatRow } from '../components/stats/StatRow';
 import { DriveList } from '../components/pbp/DriveList';
-import type { Game, TeamComparisonStats, TeamUnitStats, GameNotes } from '../api/types';
+import { NotesTab } from '../components/notes';
+import type { Game, TeamComparisonStats, TeamUnitStats } from '../api/types';
 
 const formatKickoff = (kickoff: string) => (kickoff ? new Date(kickoff).toLocaleString() : '');
 const mmss = (seconds: number) =>
@@ -22,7 +23,6 @@ export function GamePage() {
 
   const { data: game, isLoading: gameLoading } = useGame(gameId);
   const { data: stats, isLoading: statsLoading } = useGameStats(gameId);
-  const { data: notes } = useGameNotes(gameId);
 
   if (gameLoading || statsLoading) {
     return <div className="p-8 text-center text-[var(--text-secondary)]">Loading game data...</div>;
@@ -68,7 +68,7 @@ export function GamePage() {
               <DriveByPlayWrapper gameId={gameId} homeTeam={game.home_team} awayTeam={game.away_team} />
             </TabPanel>
             <TabPanel id="notes">
-              <GameNotesPanel notes={notes} />
+              <NotesTab game={game} />
             </TabPanel>
           </Tabs>
         </div>
@@ -205,31 +205,4 @@ function DriveByPlayWrapper({ gameId, homeTeam, awayTeam }: { gameId: string; ho
   }
 
   return <DriveList data={drives} homeTeam={homeTeam} awayTeam={awayTeam} />;
-}
-
-function GameNotesPanel({ notes }: { notes: GameNotes | undefined }) {
-  if (!notes) {
-    return <div className="card p-8 text-center text-[var(--text-secondary)]">No notes data available</div>;
-  }
-
-  const fields: [string, string][] = [
-    ['Stadium', notes.stadium],
-    ['Surface', notes.surface],
-    ['Roof', notes.roof],
-    ['Indoor', notes.indoor ? 'Yes' : 'No'],
-  ];
-
-  return (
-    <div className="card p-6">
-      <h3 className="text-lg font-semibold text-nfl-dark dark:text-nfl-light mb-4">Game Information</h3>
-      <div className="grid gap-4 md:grid-cols-2">
-        {fields.map(([label, value]) => (
-          <div key={label}>
-            <p className="text-sm text-[var(--text-secondary)]">{label}</p>
-            <p className="font-medium">{value || 'Not available'}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
 }

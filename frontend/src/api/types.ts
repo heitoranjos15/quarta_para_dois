@@ -18,6 +18,7 @@ export interface Game {
   indoor: boolean;
   roof?: string;
   surface?: string;
+  stadium_id?: string;
 }
 
 export interface TeamComparisonStats {
@@ -135,12 +136,87 @@ export interface DriveAPI {
   top_ns: number;
 }
 
-// Only what the API actually provides; Part 3 adds weather, injuries and officials.
-export interface GameNotes {
-  stadium: string;
-  roof: string;
-  surface: string;
-  indoor: boolean;
+export interface Official {
+  name: string;
+  position: string;
+}
+
+export interface OddsLine {
+  open: number | null;
+  close: number | null;
+}
+
+export interface OddsResult {
+  favorite: string; // "" = pick'em
+  favorite_won: boolean | null;
+  spread: string; // covered | not_covered | push | ""
+  total: string; // over | under | push
+}
+
+export interface Odds {
+  provider: string;
+  closed: boolean;
+  spread: OddsLine; // the home team's line
+  total: OddsLine;
+  moneyline_home: OddsLine;
+  moneyline_away: OddsLine;
+  result: OddsResult | null;
+}
+
+export interface GameDetail extends Game {
+  officials: Official[]; // [] until announced
+  odds: Odds | null;
+}
+
+export interface ReportedPlayer {
+  name: string;
+  position: string;
+  injury: string;
+  report_status: string;
+  practice_status: string;
+}
+
+export interface InjuryReport {
+  status: 'available' | 'not_published' | 'not_available' | (string & {});
+  home: ReportedPlayer[];
+  away: ReportedPlayer[];
+}
+
+export interface InGamePlayer {
+  player: string;
+  quarter: number;
+  clock: string;
+  returned: boolean;
+  return_quarter: number;
+  return_clock: string;
+}
+
+export interface InGameInjuries {
+  home: InGamePlayer[];
+  away: InGamePlayer[];
+}
+
+export interface GameInjuries {
+  report: InjuryReport;
+  in_game: InGameInjuries | null;
+}
+
+export interface WeatherHour {
+  time: string; // RFC3339 UTC
+  condition: string;
+  temperature_f: number;
+  precipitation_in: number;
+  snowfall_in: number;
+  wind_mph: number;
+  gusts_mph: number;
+}
+
+export interface GameWeather {
+  status: 'available' | 'indoors' | 'not_yet' | 'not_available' | (string & {});
+  source: 'forecast' | 'observed' | '' | (string & {});
+  roof_pending: boolean;
+  summary: string;
+  hours: WeatherHour[];
 }
 
 export interface DriveDetail {
