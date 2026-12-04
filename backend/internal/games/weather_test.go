@@ -43,7 +43,7 @@ func fiveHours() []weather.Hour {
 	return out
 }
 
-var weatherNow = time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
+var weatherNow = time.Date(2026, 12, 4, 19, 25, 0, 0, time.UTC)
 
 // weatherIndex is games_sample.csv's row `gameID` with the named columns overwritten.
 func weatherIndex(t *testing.T, gameID string, edits map[string]string) fakeIndex {
@@ -160,6 +160,31 @@ func TestWeather_TooFarAhead(t *testing.T) {
 	assert.Equal(t, "not_yet", got.Status)
 	assert.NotNil(t, got.Hours)
 	assert.Empty(t, wx.calls)
+}
+
+func TestWeather_ForecastHorizon(t *testing.T) {
+	cases := []struct {
+		name, gameday, gametime string // gametime is ET (UTC-5 in December)
+		status                  string
+		queries                 int
+	}{
+		{"kickoff 2026-12-20T18:00Z is past the horizon", "2026-12-20", "13:00", "not_yet", 0},
+		{"kickoff 2026-12-19T17:00Z is the last day", "2026-12-19", "12:00", "available", 1},
+		{"window ending 2026-12-20T02:00Z crosses it", "2026-12-19", "17:00", "not_yet", 0},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			wx := &fakeWeather{hours: fiveHours()}
+			ix := weatherIndex(t, "2026_15_ATL_WAS", map[string]string{"gameday": c.gameday, "gametime": c.gametime})
+			svc := weatherService(t, ix, wx)
+
+			got, err := svc.Weather(context.Background(), "2026_15_ATL_WAS")
+
+			require.NoError(t, err)
+			assert.Equal(t, c.status, got.Status)
+			assert.Len(t, wx.calls, c.queries)
+		})
+	}
 }
 
 func TestWeather_OldGameUsesArchive(t *testing.T) {

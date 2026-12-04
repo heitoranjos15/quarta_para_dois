@@ -130,7 +130,7 @@ Errors return a non-2xx status with `{ "error": "game not found" }`.
 }
 ```
 
-- `status` is `available`, `indoors` (dome or closed roof), `not_yet` (kickoff more than 16 days away) or `not_available` (no kickoff time, unknown stadium, or the weather provider failed). Only `available` has hours; otherwise `hours` is `[]` and `source` is `""`. The endpoint never returns 5xx because of weather; unknown games are 404.
+- `status` is `available`, `indoors` (dome or closed roof), `not_yet` (the game window ends after the provider's forecast horizon, about 15 days ahead) or `not_available` (no kickoff time, unknown stadium, the weather provider failed or the provider returned no data). Only `available` has hours; otherwise `hours` is `[]` and `source` is `""`. The endpoint never returns 5xx because of weather; unknown games are 404.
 - `source` is `observed` for finished games and `forecast` otherwise.
-- `roof_pending` is true for a venue with a retractable roof whose position isn't known yet. Show the forecast as "if the roof is open".
+- `roof_pending` is true when the roof state is not known yet (retractable roof, decision pending). Show the forecast as "if the roof is open".
 - `condition` is `clear`, `cloudy`, `fog`, `rain`, `snow` or `storm` (or `""`); treat unknown values as generic. `time` is the start of the hour, UTC.

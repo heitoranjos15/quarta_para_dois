@@ -184,10 +184,11 @@ paths:
         Hourly conditions from kickoff until about 3.5 hours later, in US units (degrees Fahrenheit,
         mph, inches). `source` is `observed` for finished games and `forecast` otherwise; it is `""`
         when there are no hours. `status` says what to show: `available`, `indoors` (dome or closed
-        roof; `hours` is `[]`), `not_yet` (kickoff is more than 16 days away) or `not_available`
-        (no kickoff time, unknown stadium, or the weather provider failed). Weather trouble is never
+        roof; `hours` is `[]`), `not_yet` (the game window ends after the provider's forecast
+        horizon, about 15 days ahead) or `not_available` (no kickoff time, unknown stadium, the weather
+        provider failed or the provider returned no data). Weather trouble is never
         a 5xx: only an unknown game is a 404 and a game lookup failure a 503. `roof_pending` is true
-        when the venue has a retractable roof and its position isn't known yet, so the forecast may
+        when the roof state is not known yet (retractable roof, decision pending), so the forecast may
         not apply.
       operationId: getGameWeather
       parameters:
@@ -751,7 +752,7 @@ components:
           type: string
           description: '`observed` (finished game), `forecast`, or `""` when `status` is not `available`. Other values may appear.'
           example: observed
-        roof_pending: { type: boolean, description: "Retractable roof whose position isn't known yet." }
+        roof_pending: { type: boolean, description: "Roof state not known yet (retractable roof, decision pending)." }
         summary: { type: string, description: 'One-line description of the hours; `""` when there are none.', example: "Clear 48°F → 44°F, wind gusts to 18 mph" }
         hours:
           type: array

@@ -10,11 +10,11 @@ import (
 )
 
 const (
-	forecastHorizon = 16 * 24 * time.Hour // Open-Meteo forecasts reach 16 days
-	archiveAfter    = 60 * 24 * time.Hour // older games come from the archive API
-	gameLength      = 3*time.Hour + 30*time.Minute
-	finalTTL        = 30 * 24 * time.Hour
-	scheduledTTL    = time.Hour
+	forecastHorizonDays = 15                  // Open-Meteo's forecast API accepts dates up to today's UTC date + 15 days
+	archiveAfter        = 60 * 24 * time.Hour // older games come from the archive API
+	gameLength          = 3*time.Hour + 30*time.Minute
+	finalTTL            = 30 * 24 * time.Hour
+	scheduledTTL        = time.Hour
 )
 
 type GameWeather struct {
@@ -54,10 +54,6 @@ func (s *Service) Weather(ctx context.Context, gameID string) (GameWeather, erro
 	}
 
 	now := s.now()
-	if kickoff.After(now.Add(forecastHorizon)) {
-		return noWeather("not_yet"), nil
-	}
-
 	kickoff = kickoff.UTC()
 	q := weather.Query{
 		Coord:   coord,
@@ -67,6 +63,11 @@ func (s *Service) Weather(ctx context.Context, gameID string) (GameWeather, erro
 	}
 	if q.To.Before(kickoff.Add(gameLength)) {
 		q.To = q.To.Add(time.Hour)
+	}
+	// Compared on whole UTC dates: the provider rejects any window ending past the last allowed day.
+	lastForecastDay := now.UTC().Truncate(24*time.Hour).AddDate(0, 0, forecastHorizonDays)
+	if q.To.Truncate(24 * time.Hour).After(lastForecastDay) {
+		return noWeather("not_yet"), nil
 	}
 
 	var ttl time.Duration
