@@ -15,8 +15,7 @@ with [swift-openapi-generator](https://github.com/apple/swift-openapi-generator)
 | `GET /api/seasons` | `[Int]` seasons, ascending |
 | `GET /api/seasons/{year}/weeks` | `[Int]` weeks (1–18 regular season, 19+ postseason) |
 | `GET /api/seasons/{year}/weeks/{week}/games` | `[Game]` |
-| `GET /api/games/{gameID}` | `Game` |
-| `GET /api/games/{gameID}/notes` | `GameNotes` (venue) |
+| `GET /api/games/{gameID}` | `GameDetail` (`Game` + `officials` + `odds`) |
 | `GET /api/games/{gameID}/stats` | `TeamComparisonStats` |
 | `GET /api/games/{gameID}/plays?quarter=&drive=` | `[QuarterPlays]` |
 | `GET /api/games/{gameID}/drives` | `DriveSummaryResponse` |
@@ -47,13 +46,14 @@ Errors return a non-2xx status with `{ "error": "game not found" }`.
    - Fields ending in `_ns` (`time_of_possession_ns` on `/stats`, `drive_top_ns` and `top_ns` on `/plays`): `Int64` **nanoseconds** (`/ 1_000_000_000` gives seconds).
    - `/drives` `time_of_possession`: `"M:SS"` string (may be `""`).
 3. **Rates are fractions, 0–1** (`success_rate`, `red_zone_pct`, `third_down_pct`...). Multiply by 100 for display.
-4. **Nullable fields:** `home_score`, `away_score`, `epa`, and `QuarterPlays.drives` (null when no drive started that quarter).
-5. **Optional fields:** `Game.roof` and `Game.surface` are left out of the JSON when unknown.
+4. **Nullable fields:** `home_score`, `away_score`, `epa`, `QuarterPlays.drives` (null when no drive started that quarter), `GameDetail.odds` (null when ESPN has none), `odds.result` (null until the game is final) and every `open` / `close` in an `OddsLine`.
+5. **Optional fields:** `Game.roof`, `Game.surface` and `Game.stadium_id` are left out of the JSON when unknown.
 6. **Empty strings mean unknown:** `status` (`""`), `kickoff`, `espn_id`, `location`, `game_type`, player names on plays.
 7. **`/drives` quarters are a dictionary keyed by string** (`"1"`…`"4"`, `"5"` = overtime). Decode as `[String: QuarterDriveSummary]` and sort the keys numerically.
 8. **Enums should decode leniently.** Use a fallback `unknown` case for `status` and drive `result` so a new value doesn't fail the whole decode.
 9. **`yardline`** is yards from the *opponent's* end zone: 75 = own 25, 20 = opponent 20.
 10. **`kickoff`** is RFC 3339 UTC (`2026-10-12T00:20:00Z`). `.iso8601` works, but the field can be `""`, so decode it as a `String` first.
+11. **Game detail:** `officials` is `[]` (never null) until ESPN announces the crew, Referee first. `odds.spread` is the home team's line (negative: home favored). `odds.closed` is true once the game has started, so `close` is the closing line; before that `close` is the current line. `odds.result` is null until the game is final; a pick'em has `favorite: ""`, `favorite_won: null` and `spread: ""`. If ESPN is down the endpoint still returns the game, with `officials: []` and `odds: null`.
 
 ## Example: `Game`
 
@@ -74,6 +74,24 @@ Errors return a non-2xx status with `{ "error": "game not found" }`.
   "location": "Santa Clara, CA",
   "indoor": false,
   "roof": "outdoors",
-  "surface": "grass"
+  "surface": "grass",
+  "stadium_id": "SFO01"
+}
+```
+
+`GET /api/games/{gameID}` returns those fields plus:
+
+```json
+{
+  "officials": [{ "name": "Craig Wrolstad", "position": "Referee" }],
+  "odds": {
+    "provider": "ESPN BET",
+    "closed": true,
+    "spread": { "open": -3, "close": 1.5 },
+    "total": { "open": 44.5, "close": 45.5 },
+    "moneyline_home": { "open": -150, "close": 100 },
+    "moneyline_away": { "open": 130, "close": -120 },
+    "result": { "favorite": "DAL", "favorite_won": false, "spread": "not_covered", "total": "under" }
+  }
 }
 ```

@@ -85,7 +85,6 @@ func main() {
 		r.Get("/games/{gameID}/stats", handlers.GameStatsHandler(nflClient))
 		r.Get("/games/{gameID}/plays", handlers.GamePlaysHandler(nflClient))
 		r.Get("/games/{gameID}/drives", handlers.GameDrivesHandler(nflClient))
-		r.Get("/games/{gameID}/notes", handlers.GameNotesHandler(gameService))
 		r.Get("/games/{gameID}", handlers.GameDetailHandler(gameService))
 
 		// Teams

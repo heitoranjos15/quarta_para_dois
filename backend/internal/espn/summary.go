@@ -216,12 +216,16 @@ func (oc rawOpenClose) line(pick func(rawPrice) string) Line {
 	return Line{Open: parseLine(pick(oc.Open)), Close: parseLine(pick(oc.Close))}
 }
 
-// parseLine reads ESPN's betting strings: "+1.5", "-3", "o54.5", "u54.5", "-166", "EVEN".
+// parseLine reads ESPN's betting strings: "+1.5", "-3", "o54.5", "u54.5", "-166", "EVEN", and "PK" (a pick'em spread, 0).
 // Anything else is nil rather than a guess.
 func parseLine(s string) *float64 {
 	s = strings.TrimSpace(s)
 	if strings.EqualFold(s, "even") {
 		v := 100.0
+		return &v
+	}
+	if strings.EqualFold(s, "pk") {
+		v := 0.0
 		return &v
 	}
 	s = strings.TrimLeft(s, "oOuU")

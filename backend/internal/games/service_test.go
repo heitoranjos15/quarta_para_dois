@@ -45,6 +45,10 @@ func (f *fakeESPN) TeamSchedule(context.Context, string, int) ([]espn.Event, err
 	return f.team, nil
 }
 
+func (f *fakeESPN) Summary(context.Context, string) (espn.Summary, error) {
+	return espn.Summary{}, nil
+}
+
 func sampleIndex(t *testing.T) fakeIndex {
 	t.Helper()
 	fh, err := os.Open("../nflverse/testdata/games_sample.csv")

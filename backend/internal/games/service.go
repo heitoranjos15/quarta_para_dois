@@ -32,6 +32,7 @@ type Game struct {
 	Indoor    bool   `json:"indoor"`
 	Roof      string `json:"roof,omitempty"`
 	Surface   string `json:"surface,omitempty"`
+	StadiumID string `json:"stadium_id,omitempty"`
 }
 
 type IndexSource interface {
@@ -41,6 +42,7 @@ type IndexSource interface {
 type ESPNSource interface {
 	Scoreboard(ctx context.Context, season, seasonType, week int) ([]espn.Event, error)
 	TeamSchedule(ctx context.Context, nflverseAbbr string, season int) ([]espn.Event, error)
+	Summary(ctx context.Context, espnID string) (espn.Summary, error)
 }
 
 type Service struct {
@@ -182,7 +184,7 @@ func toGame(ix *nflverse.GameIndex, e espn.Event, season, week int) Game {
 	if ref, ok := ix.ByESPNID(e.ID); ok {
 		g.GameID, g.Season, g.Week, g.GameType = ref.GameID, ref.Season, ref.Week, ref.GameType
 		g.HomeTeam, g.AwayTeam = ref.HomeTeam, ref.AwayTeam
-		g.Roof, g.Surface = ref.Roof, ref.Surface
+		g.Roof, g.Surface, g.StadiumID = ref.Roof, ref.Surface, ref.StadiumID
 		if g.Stadium == "" {
 			g.Stadium = ref.Stadium
 		}
@@ -214,6 +216,7 @@ func fromRef(ref nflverse.GameRef, now time.Time) Game {
 		Indoor:    ref.Roof == "dome" || ref.Roof == "closed",
 		Roof:      ref.Roof,
 		Surface:   ref.Surface,
+		StadiumID: ref.StadiumID,
 	}
 	if !ref.Kickoff.IsZero() {
 		g.Kickoff = ref.Kickoff.Format(time.RFC3339)

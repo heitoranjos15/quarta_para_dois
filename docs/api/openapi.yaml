@@ -128,43 +128,23 @@ paths:
       tags: [Games]
       summary: Get one game
       description: |
-        Schedule, status and score for a game. If ESPN can't provide the game, it is still
-        returned from games.csv (with `status` possibly `""` and scores possibly `null`).
+        Schedule, status and score for a game, plus ESPN's officials and betting odds. If ESPN
+        can't provide the game, it is still returned from games.csv (with `status` possibly `""`
+        and scores possibly `null`). If ESPN's summary is unavailable, `officials` is `[]` and
+        `odds` is `null`; the request does not fail.
       operationId: getGame
       parameters:
         - $ref: "#/components/parameters/GameID"
       responses:
         "200":
-          description: The game
+          description: The game with officials and odds
           content:
             application/json:
               schema:
                 allOf:
                   - $ref: "#/components/schemas/Envelope"
                   - properties:
-                      data: { $ref: "#/components/schemas/Game" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "503": { $ref: "#/components/responses/Unavailable" }
-
-  /api/games/{gameID}/notes:
-    get:
-      tags: [Games]
-      summary: Get venue notes for a game
-      description: Venue fields only; the same values also appear on `Game`.
-      operationId: getGameNotes
-      parameters:
-        - $ref: "#/components/parameters/GameID"
-      responses:
-        "200":
-          description: Venue notes
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "#/components/schemas/Envelope"
-                  - properties:
-                      data: { $ref: "#/components/schemas/GameNotes" }
+                      data: { $ref: "#/components/schemas/GameDetail" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Unavailable" }
@@ -404,17 +384,80 @@ components:
           example: outdoors
         surface:
           type: string
-          description: Omitted when unknown (e.g. `grass`, `fieldturf`).
+          description: Omitted when unknown (e.g. `grass`, `fieldturf`). On `/api/games/{gameID}`, ESPN fills in `grass` or `artificial` when games.csv has none.
           example: grass
+        stadium_id:
+          type: string
+          description: nflverse stadium ID. Omitted when unknown.
+          example: SFO01
 
-    GameNotes:
+    GameDetail:
+      description: A `Game` plus officials and odds.
+      allOf:
+        - $ref: "#/components/schemas/Game"
+        - type: object
+          required: [officials, odds]
+          properties:
+            officials:
+              type: array
+              description: Referee first. `[]` until ESPN announces the crew (never null).
+              items: { $ref: "#/components/schemas/Official" }
+            odds:
+              oneOf:
+                - $ref: "#/components/schemas/Odds"
+                - type: "null"
+              description: "`null` when ESPN has no odds for the game or its summary is unavailable."
+
+    Official:
       type: object
-      required: [stadium, roof, surface, indoor]
+      required: [name, position]
       properties:
-        stadium: { type: string }
-        roof: { type: string, description: "`\"\"` when unknown." }
-        surface: { type: string, description: "`\"\"` when unknown." }
-        indoor: { type: boolean }
+        name: { type: string, example: Craig Wrolstad }
+        position: { type: string, example: Referee }
+
+    OddsLine:
+      type: object
+      description: Either value is `null` when ESPN doesn't provide it.
+      required: [open, close]
+      properties:
+        open: { type: [number, "null"], example: -3 }
+        close:
+          type: [number, "null"]
+          description: The closing line once the game has started (see `Odds.closed`); before that, the current line.
+          example: 1.5
+
+    Odds:
+      type: object
+      required: [provider, closed, spread, total, moneyline_home, moneyline_away, result]
+      properties:
+        provider: { type: string, example: ESPN BET }
+        closed:
+          type: boolean
+          description: True once the game has started, so each `close` is the closing line. False before kickoff, when `close` is the current line.
+        spread: { $ref: "#/components/schemas/OddsLine", description: The home team's spread (negative means the home team is favored). }
+        total: { $ref: "#/components/schemas/OddsLine" }
+        moneyline_home: { $ref: "#/components/schemas/OddsLine" }
+        moneyline_away: { $ref: "#/components/schemas/OddsLine" }
+        result:
+          oneOf:
+            - $ref: "#/components/schemas/OddsResult"
+            - type: "null"
+          description: "`null` until the game is final, or when the lines are missing."
+
+    OddsResult:
+      type: object
+      description: How a final game landed against its lines (closing line, or opening when no close exists).
+      required: [favorite, favorite_won, spread, total]
+      properties:
+        favorite: { type: string, description: 'Favorite''s team abbreviation; `""` for a pick''em.', example: DAL }
+        favorite_won:
+          type: [boolean, "null"]
+          description: "`null` for a pick'em or a tied game."
+        spread:
+          type: string
+          enum: ["covered", "not_covered", "push", ""]
+          description: 'Whether the favorite covered; `""` for a pick''em.'
+        total: { type: string, enum: [over, under, push] }
 
     TeamComparisonStats:
       type: object

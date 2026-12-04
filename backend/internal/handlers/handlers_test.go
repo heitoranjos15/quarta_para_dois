@@ -65,6 +65,18 @@ func (f *fakeGameService) Game(_ context.Context, id string) (games.Game, error)
 	return games.Game{}, games.ErrNotFound
 }
 
+func (f *fakeGameService) GameDetail(ctx context.Context, id string) (games.GameDetail, error) {
+	g, err := f.Game(ctx, id)
+	if err != nil {
+		return games.GameDetail{}, err
+	}
+	return games.GameDetail{
+		Game:      g,
+		Officials: []games.Official{{Name: "Ref One", Position: "Referee"}},
+		Odds:      &games.Odds{Provider: "ESPN BET", Closed: true},
+	}, nil
+}
+
 func testGame() games.Game {
 	return games.Game{
 		GameID: "2024_01_DEN_LAC", Season: 2024, Week: 1, Status: "final",
@@ -142,7 +154,6 @@ func setupTestRouter() *chi.Mux {
 		r.Get("/games/{gameID}", GameDetailHandler(gs))
 		r.Get("/games/{gameID}/stats", GameStatsHandler(client))
 		r.Get("/games/{gameID}/plays", GamePlaysHandler(client))
-		r.Get("/games/{gameID}/notes", GameNotesHandler(gs))
 		r.Get("/teams/{abbr}/games", TeamGamesHandler(gs))
 	})
 	return r
@@ -196,10 +207,27 @@ func TestGameDetailHandler(t *testing.T) {
 	router.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusOK, w.Code)
-	var resp APIResponse[games.Game]
-	_ = json.Unmarshal(w.Body.Bytes(), &resp)
-	assert.NotNil(t, resp.Data)
+	var resp APIResponse[games.GameDetail]
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	assert.Equal(t, "2024_01_DEN_LAC", resp.Data.GameID)
+	assert.Equal(t, []games.Official{{Name: "Ref One", Position: "Referee"}}, resp.Data.Officials)
+	require.NotNil(t, resp.Data.Odds)
+	assert.Equal(t, "ESPN BET", resp.Data.Odds.Provider)
+	assert.True(t, resp.Data.Odds.Closed)
+
+	var raw struct {
+		Data map[string]any `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &raw))
+	assert.Contains(t, raw.Data, "officials")
+	assert.Contains(t, raw.Data, "odds")
+	assert.Contains(t, raw.Data["odds"], "moneyline_home")
+}
+
+func TestGameNotesRouteRemoved(t *testing.T) {
+	w := httptest.NewRecorder()
+	setupTestRouter().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/games/2024_01_DEN_LAC/notes", nil))
+	assert.Equal(t, http.StatusNotFound, w.Code)
 }
 
 func TestGameStatsHandler(t *testing.T) {
@@ -269,32 +297,6 @@ func TestGamePlaysHandler_SnakeCaseKeys(t *testing.T) {
 	require.NoError(t, json.Unmarshal(b, &drive))
 	assert.ElementsMatch(t, []string{"drive_id", "start_yardline", "end_yardline", "yards", "play_count", "result", "top_ns"},
 		keys(drive))
-}
-
-func TestGameNotesHandler(t *testing.T) {
-	router := setupTestRouter()
-	req := httptest.NewRequest(http.MethodGet, "/api/games/2024_01_DEN_LAC/notes", nil)
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-	var resp APIResponse[GameNotes]
-	_ = json.Unmarshal(w.Body.Bytes(), &resp)
-	assert.Equal(t, GameNotes{Stadium: "SoFi Stadium", Roof: "dome", Surface: "turf", Indoor: true}, resp.Data)
-}
-
-func TestGameNotesHandler_NoPlaceholders(t *testing.T) {
-	router := setupTestRouter()
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/games/2024_01_DEN_LAC/notes", nil))
-
-	var raw struct {
-		Data map[string]any `json:"data"`
-	}
-	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &raw))
-	assert.NotContains(t, raw.Data, "vegas")
-	assert.NotContains(t, raw.Data, "condition")
-	assert.ElementsMatch(t, []string{"stadium", "roof", "surface", "indoor"}, keys(raw.Data))
 }
 
 func keys(m map[string]any) []string {

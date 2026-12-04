@@ -79,6 +79,8 @@ func TestParseLine(t *testing.T) {
 		{"-166", ptr(-166.0)},
 		{"+102", ptr(102.0)},
 		{"EVEN", ptr(100.0)},
+		{"PK", ptr(0.0)},
+		{"pk", ptr(0.0)},
 		{"", nil},
 		{"junk", nil},
 	}
