@@ -36,7 +36,7 @@ describe('WeatherSection', () => {
           source: 'observed',
           summary: 'Clear 48°F → 44°F, wind gusts to 18 mph',
           hours: [
-            { time: '2026-10-19T00:00:00Z', condition: 'Clear', temperature_f: 48, precipitation_in: 0.1, snowfall_in: 0, wind_mph: 9, gusts_mph: 18 },
+            { time: '2026-10-19T00:00:00Z', condition: 'clear', temperature_f: 48, precipitation_in: 0.1, snowfall_in: 0, wind_mph: 9, gusts_mph: 18 },
           ],
         }}
       />,
@@ -44,9 +44,29 @@ describe('WeatherSection', () => {
 
     expect(screen.getByText('Clear 48°F → 44°F, wind gusts to 18 mph')).toBeInTheDocument();
     expect(screen.getByText('Observed')).toBeInTheDocument();
+    expect(screen.getByText('Clear')).toBeInTheDocument();
     expect(screen.getByText('48°F')).toBeInTheDocument();
-    expect(screen.getByText('9 mph, gusts 18')).toBeInTheDocument();
-    expect(screen.getByText('0.1 in')).toBeInTheDocument();
+    expect(screen.getByText('9 mph, gusts 18 mph')).toBeInTheDocument();
+    expect(screen.getByText('0.10 in')).toBeInTheDocument();
+    expect(screen.queryByText(/in snow/)).not.toBeInTheDocument();
+  });
+
+  it('shows snowfall on an hour that has it', () => {
+    render(
+      <WeatherSection
+        weather={{
+          ...base,
+          summary: 'Snow 30°F, 0.12 in precipitation, 1.5 in snow',
+          hours: [
+            { time: '2026-12-20T18:00:00Z', condition: 'snow', temperature_f: 30, precipitation_in: 0.12, snowfall_in: 1.5, wind_mph: 5, gusts_mph: 10 },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Snow')).toBeInTheDocument();
+    expect(screen.getByText('0.12 in')).toBeInTheDocument();
+    expect(screen.getByText('1.5 in snow')).toBeInTheDocument();
   });
 
   it('invents no values when there are no hours', () => {

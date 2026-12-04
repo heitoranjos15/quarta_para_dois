@@ -2,7 +2,10 @@ import type { GameDetail } from '../../api/types';
 import { roofLabel, surfaceLabel } from './labels';
 import { Section } from './Section';
 
-export function Venue({ game, roofPending }: { game: GameDetail; roofPending: boolean }) {
+export function Venue({ game }: { game: GameDetail }) {
+  // No roof from nflverse before the game is final: a retractable roof whose decision isn't known.
+  // ESPN's venue.indoor is true for those stadiums, so it can't be trusted until then.
+  const roofPending = !game.roof && game.status !== 'final';
   const fields: [string, string][] = [
     ['Stadium', game.stadium || 'Not available'],
     ['Roof', roofLabel(game.roof ?? '', game.indoor, roofPending)],

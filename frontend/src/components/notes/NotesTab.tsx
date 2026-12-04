@@ -37,7 +37,7 @@ export function NotesTab({ game }: { game: GameDetail }) {
         <Unavailable title="Injury report" />
       )}
       <Officials officials={game.officials} />
-      <Venue game={game} roofPending={weather.data?.roof_pending ?? false} />
+      <Venue game={game} />
       {weather.isLoading ? (
         <Loading title="Weather" />
       ) : weather.data ? (

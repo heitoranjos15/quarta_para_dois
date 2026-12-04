@@ -3,6 +3,8 @@ import { Muted, Section } from './Section';
 
 const SOURCE_TAG: Record<string, string> = { forecast: 'Forecast', observed: 'Observed' };
 
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 const hourLabel = (time: string) =>
   new Date(time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
@@ -27,10 +29,11 @@ export function WeatherSection({ weather }: { weather: GameWeather }) {
             {weather.hours.map((h) => (
               <li key={h.time} className="flex flex-wrap gap-x-4">
                 <span className="text-[var(--text-secondary)]">{hourLabel(h.time)}</span>
-                <span>{h.condition}</span>
+                {h.condition && <span>{capitalize(h.condition)}</span>}
                 <span>{`${Math.round(h.temperature_f)}°F`}</span>
-                <span>{`${Math.round(h.wind_mph)} mph, gusts ${Math.round(h.gusts_mph)}`}</span>
-                <span>{`${h.precipitation_in} in`}</span>
+                <span>{`${Math.round(h.wind_mph)} mph, gusts ${Math.round(h.gusts_mph)} mph`}</span>
+                <span>{`${h.precipitation_in.toFixed(2)} in`}</span>
+                {h.snowfall_in > 0 && <span>{`${h.snowfall_in.toFixed(1)} in snow`}</span>}
               </li>
             ))}
           </ul>
