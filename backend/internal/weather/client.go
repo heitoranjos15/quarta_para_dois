@@ -90,7 +90,7 @@ func (c *Client) Hourly(ctx context.Context, q Query, ttl time.Duration) ([]Hour
 		return nil, err
 	}
 
-	if ttl > 0 {
+	if ttl > 0 && len(hours) > 0 { // an empty answer may just be data not published yet
 		if err := c.cache.Set(ctx, key, hours, ttl); err != nil {
 			slog.Warn("cache set", "key", key, "err", err)
 		}
@@ -122,7 +122,7 @@ func (c *Client) fetch(ctx context.Context, base string, q Query) ([]Hour, error
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("Open-Meteo returned status %d", resp.StatusCode)
+		return nil, fmt.Errorf("open-meteo returned status %d", resp.StatusCode)
 	}
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -149,22 +149,23 @@ func (c *Client) fetch(ctx context.Context, base string, q Query) ([]Hour, error
 	for i, ts := range h.Time {
 		t, err := time.ParseInLocation("2006-01-02T15:04", ts, time.UTC)
 		if err != nil {
-			return nil, fmt.Errorf("Open-Meteo time %q: %w", ts, err)
+			return nil, fmt.Errorf("open-meteo time %q: %w", ts, err)
 		}
 		if t.Before(q.From) || t.After(q.To) {
 			continue
 		}
-		temp := at(h.Temperature, i)
-		if temp == nil { // no reading: leave the hour out rather than show a made-up 0°F
-			continue
+		temp, precip, snow := at(h.Temperature, i), at(h.Precipitation, i), at(h.Snowfall, i)
+		wind, gusts := at(h.WindSpeed, i), at(h.WindGusts, i)
+		if temp == nil || precip == nil || snow == nil || wind == nil || gusts == nil {
+			continue // a missing reading must not pass for calm or dry weather
 		}
 		hour := Hour{
 			Time:            t,
 			TemperatureF:    *temp,
-			PrecipitationIn: val(h.Precipitation, i),
-			SnowfallIn:      val(h.Snowfall, i),
-			WindMph:         val(h.WindSpeed, i),
-			GustsMph:        val(h.WindGusts, i),
+			PrecipitationIn: *precip,
+			SnowfallIn:      *snow,
+			WindMph:         *wind,
+			GustsMph:        *gusts,
 		}
 		if code := at(h.WeatherCode, i); code != nil {
 			hour.Condition = Condition(*code)
@@ -179,11 +180,4 @@ func at[T any](s []*T, i int) *T {
 		return s[i]
 	}
 	return nil
-}
-
-func val(s []*float64, i int) float64 {
-	if v := at(s, i); v != nil {
-		return *v
-	}
-	return 0
 }

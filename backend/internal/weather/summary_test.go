@@ -28,4 +28,6 @@ func TestSummarize(t *testing.T) {
 	assert.Equal(t, "Snow 30°F, wind gusts to 20 mph, 1.5 in snow", Summarize([]Hour{
 		{Condition: "snow", TemperatureF: 30, GustsMph: 20, SnowfallIn: 1.5},
 	}))
+
+	assert.Equal(t, "Cloudy 0°F", Summarize([]Hour{{Condition: "cloudy", TemperatureF: -0.2}}))
 }

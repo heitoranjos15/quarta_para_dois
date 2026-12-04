@@ -20,7 +20,7 @@ func Summarize(hours []Hour) string {
 	}
 
 	var b strings.Builder
-	t0, tN := math.Round(first.TemperatureF), math.Round(last.TemperatureF)
+	t0, tN := math.Round(first.TemperatureF)+0, math.Round(last.TemperatureF)+0 // +0 turns -0 into 0
 	if last.Condition != first.Condition {
 		fmt.Fprintf(&b, "%s → %s", capitalize(first.Condition), capitalize(last.Condition))
 		if tN != t0 {
