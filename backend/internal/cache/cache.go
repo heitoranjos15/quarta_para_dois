@@ -33,6 +33,16 @@ func NewRedis(addr, password string, useTLS bool) *Redis {
 	return &Redis{client: redis.NewClient(opts)}
 }
 
+// NewRedisFromURL connects with a connection string such as redis://host:port
+// or rediss://user:pass@host:port (TLS), as Render Key Value provides.
+func NewRedisFromURL(url string) (*Redis, error) {
+	opts, err := redis.ParseURL(url)
+	if err != nil {
+		return nil, err
+	}
+	return &Redis{client: redis.NewClient(opts)}, nil
+}
+
 func (c *Redis) Get(ctx context.Context, key string, dest any) (bool, error) {
 	data, err := c.client.Get(ctx, key).Bytes()
 	if errors.Is(err, redis.Nil) {
