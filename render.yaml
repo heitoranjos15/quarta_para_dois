@@ -16,14 +16,12 @@ services:
     envVars:
       - key: ENV
         value: production
-      # Internal connection: no password, no TLS.
-      - key: REDIS_ADDR
+      # Internal redis:// connection string (Key Value only exposes connectionString).
+      - key: REDIS_URL
         fromService:
           type: keyvalue
           name: quarta-para-dois-cache
-          property: hostport
-      - key: REDIS_TLS
-        value: "false"
+          property: connectionString
       # Any GitHub token with no scopes; raises the rate limit for nflverse downloads.
       - key: GITHUB_TOKEN
         sync: false

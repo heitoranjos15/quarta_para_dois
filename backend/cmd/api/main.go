@@ -48,7 +48,16 @@ func main() {
 	logger := newLogger(cfg.Env, os.Stdout)
 	slog.SetDefault(logger)
 
-	sharedCache := cache.NewRedis(cfg.RedisAddr, cfg.RedisPassword, cfg.RedisTLS)
+	var sharedCache *cache.Redis
+	if cfg.RedisURL != "" {
+		sharedCache, err = cache.NewRedisFromURL(cfg.RedisURL)
+		if err != nil {
+			slog.Error("parse REDIS_URL", "err", err)
+			os.Exit(1)
+		}
+	} else {
+		sharedCache = cache.NewRedis(cfg.RedisAddr, cfg.RedisPassword, cfg.RedisTLS)
+	}
 	nflClient := nflverse.NewClient(sharedCache, cfg.GitHubToken, nflverse.Options{
 		PBPURLFormat: cfg.PBPURLFormat,
 		GamesCSVURL:  cfg.GamesCSVURL,

@@ -5,6 +5,8 @@ import (
 )
 
 type Config struct {
+	// RedisURL (redis://... or rediss://...) takes precedence over RedisAddr/Password/TLS.
+	RedisURL      string `envconfig:"REDIS_URL" default:""`
 	RedisAddr     string `envconfig:"REDIS_ADDR" default:"localhost:6379"`
 	RedisPassword string `envconfig:"REDIS_PASSWORD" default:""`
 	RedisTLS      bool   `envconfig:"REDIS_TLS" default:"false"`

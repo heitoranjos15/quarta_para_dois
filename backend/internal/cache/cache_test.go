@@ -68,3 +68,23 @@ func TestRedis_Down(t *testing.T) {
 	assert.Error(t, err)
 	assert.Error(t, c.Set(ctx, "k", payload{}, time.Minute))
 }
+
+func TestNewRedisFromURL_ConnectsWithConnectionString(t *testing.T) {
+	mr := miniredis.RunT(t)
+	c, err := NewRedisFromURL("redis://" + mr.Addr())
+	require.NoError(t, err)
+
+	ctx := context.Background()
+	require.NoError(t, c.Set(ctx, "k", payload{Name: "url", Count: 1}, time.Minute))
+
+	var got payload
+	ok, err := c.Get(ctx, "k", &got)
+	require.NoError(t, err)
+	assert.True(t, ok)
+	assert.Equal(t, payload{Name: "url", Count: 1}, got)
+}
+
+func TestNewRedisFromURL_RejectsBadURL(t *testing.T) {
+	_, err := NewRedisFromURL("not-a-redis-url")
+	assert.Error(t, err)
+}
