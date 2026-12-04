@@ -31,7 +31,7 @@
 │         │                │                    │                            │
 │         ▼                ▼                    ▼                            │
 │  ┌─────────────────────────────────────────────────────────────────────┐  │
-│  │                      REDIS CACHE (Upstash)                           │  │
+│  │                      REDIS CACHE (Render Key Value)                  │  │
 │  │  Keys: pbp:{season}, sched:{season}, teams, rosters:{season}        │  │
 │  │  TTL: 1 hour (auto-expires)                                         │  │
 │  └─────────────────────────────────────────────────────────────────────┘  │
@@ -140,7 +140,7 @@ Request: GET /api/games/2024_01_LAC_DEN/stats
 |-----------|----------|
 | API Hosting | Render free tier (Docker) |
 | Frontend Hosting | GitHub Pages (GitHub Actions) |
-| Cache | Redis (Upstash free tier) |
+| Cache | Render Key Value (Redis-compatible, free tier) |
 | CI/CD | GitHub Actions |
 | Data Source | nflverse/nflverse-data GitHub Releases |
 
@@ -296,14 +296,13 @@ npm run build
 ## Deployment
 
 ### API (Render)
-The API runs as a free Render web service defined in `render.yaml`, with Redis on Upstash's free tier.
+`render.yaml` defines two free Render services: the API (Docker, `backend/Dockerfile`) and a Key Value instance (Redis-compatible) used as its cache over Render's private network.
 
-1. Create a free Redis database at upstash.com (region: US East, close to Render's `virginia`). Note its endpoint `host:port` and password.
-2. In Render: **New > Blueprint**, pick this repo. When asked, fill `REDIS_ADDR` (`host:port`), `REDIS_PASSWORD` and `GITHUB_TOKEN`.
-3. Render builds `backend/Dockerfile` and redeploys on every push to `master` that touches `backend/`.
-4. Check `https://quarta-para-dois-api.onrender.com/health` returns `ok`.
+1. In Render: **New > Blueprint**, pick this repo. When asked, fill `GITHUB_TOKEN` (any GitHub token with no scopes).
+2. Render builds the API and redeploys on every push to `master` that touches `backend/`.
+3. Check `https://quarta-para-dois-api.onrender.com/health` returns `ok`.
 
-The free service sleeps after ~15 minutes idle; the first request after that takes 30–60 seconds.
+Free-tier limits: the API sleeps after ~15 minutes idle (the first request after that takes 30–60 seconds), and the cache holds 25 MB, isn't persisted, and evicts least-recently-used keys when full.
 
 ### Frontend (GitHub Pages)
 - Set the repository's Pages source to the `gh-pages` branch

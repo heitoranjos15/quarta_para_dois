@@ -88,4 +88,4 @@ Copy `.env.example` to `.env` in both `backend/` and `frontend/`.
 
 - API logs: `slog` structured logging (JSON in prod)
 - Frontend: React DevTools + TanStack Query DevTools
-- Redis: `redis-cli MONITOR` or Upstash dashboard
+- Redis: `redis-cli MONITOR` locally, or the Key Value page in the Render dashboard

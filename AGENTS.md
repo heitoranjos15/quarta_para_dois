@@ -28,7 +28,7 @@ NFL game analytics portal - React frontend + Go API proxying nflverse-data (Parq
 ### Infrastructure
 - **API Hosting**: Render free tier (Docker)
 - **Frontend Hosting**: GitHub Pages (via Actions)
-- **Cache**: Redis (Upstash free tier)
+- **Cache**: Render Key Value (Redis-compatible, free tier)
 - **CI/CD**: GitHub Actions
 - **Source of Truth**: nflverse/nflverse-data GitHub Releases
 
@@ -102,7 +102,7 @@ quarta_para_dois/
 ```
 ┌─────────────┐     ┌──────────────────┐     ┌─────────────┐     ┌─────────────┐
 │   User      │────▶│  React (Vite)    │────▶│  Go API     │────▶│  Redis      │
-│   Browser   │     │  (GitHub Pages)  │     │  (Render)   │     │  (Upstash)  │
+│   Browser   │     │  (GitHub Pages)  │     │  (Render)   │     │  (Render)   │
 └─────────────┘     └──────────────────┘     └──────┬──────┘     └──────┬──────┘
                                                     │                 │
                                                     ▼                 │
@@ -179,7 +179,7 @@ All responses follow: `{ "data": T, "meta": { "cached": bool, "season": int } }`
 ## Deployment
 
 ### API (Render)
-Defined in `render.yaml` (free Docker web service, Redis on Upstash). Render redeploys on push to `master` touching `backend/`. See README > Deployment.
+Defined in `render.yaml` (free Docker web service + free Render Key Value cache). Render redeploys on push to `master` touching `backend/`. See README > Deployment.
 
 ### Frontend (GitHub Pages)
 - Push to `main` triggers `.github/workflows/frontend.yml`
