@@ -1,6 +1,6 @@
 # Quarta Para Dois API — integration guide
 
-The full contract is in [`openapi.yaml`](./openapi.yaml) (OpenAPI 3.1). Open it in
+Full reference: [`SPEC.md`](./SPEC.md). The machine-readable contract is in [`openapi.yaml`](./openapi.yaml) (OpenAPI 3.1). Open it in
 [Swagger Editor](https://editor.swagger.io), import it into Postman, or generate a Swift client
 with [swift-openapi-generator](https://github.com/apple/swift-openapi-generator).
 
