@@ -157,7 +157,7 @@ paths:
         The weekly injury report for both teams plus injuries noted during the game. `report.status`
         says whether the report is usable: `available`, `not_published` (nflverse has no rows for
         this game's week yet, so both lists are `[]`) or `not_available` (seasons before 2009).
-        `in_game` is `null` before kickoff and whenever ESPN's play text is unavailable; an empty
+        `in_game` is `null` before kickoff, when ESPN's summary is unavailable, or when it has no play text yet; an empty
         `home`/`away` inside it means no injuries were noted. An injury source failure is a 503.
       operationId: getGameInjuries
       parameters:
@@ -189,7 +189,7 @@ paths:
         provider failed or the provider returned no data). Weather trouble is never
         a 5xx: only an unknown game is a 404 and a game lookup failure a 503. `roof_pending` is true
         when the roof state is not known yet (retractable roof, decision pending), so the forecast may
-        not apply.
+        not apply; it can be true with any `status` except `indoors`.
       operationId: getGameWeather
       parameters:
         - $ref: "#/components/parameters/GameID"
@@ -475,7 +475,7 @@ components:
           oneOf:
             - $ref: "#/components/schemas/InGameInjuries"
             - type: "null"
-          description: "`null` before kickoff or when ESPN can't provide play text."
+          description: "`null` before kickoff, when ESPN's summary is unavailable, or when it has no play text yet."
 
     InjuryReport:
       type: object
@@ -483,7 +483,8 @@ components:
       properties:
         status:
           type: string
-          enum: [available, not_published, not_available]
+          description: "`available`, `not_published` (no rows for the game's week yet) or `not_available` (seasons before 2009). Other values may appear."
+          example: available
         home:
           type: array
           description: Sorted Out, Doubtful, Questionable, other statuses, then no status; ties by name. `[]` (never null) unless `available`.
@@ -498,13 +499,13 @@ components:
       required: [name, position, injury, report_status, practice_status]
       properties:
         name: { type: string, example: Jordon Riley }
-        position: { type: string, example: DT }
-        injury: { type: string, description: "Report injury, else practice injury; `\"\"` if neither.", example: Knee }
+        position: { type: string, example: DE }
+        injury: { type: string, description: "Report injury, else practice injury; `\"\"` if neither.", example: Achilles }
         report_status:
           type: string
           description: 'Game-day designation: `Out`, `Doubtful`, `Questionable`, or `""` when not on the game report. Other values may appear.'
           example: Doubtful
-        practice_status: { type: string, description: 'Practice participation; `""` when none.', example: Did Not Participate In Practice }
+        practice_status: { type: string, description: 'Practice participation; `""` when none.', example: Limited Participation in Practice }
 
     InGameInjuries:
       type: object
@@ -524,7 +525,7 @@ components:
       properties:
         player: { type: string, description: As written in ESPN's play text., example: M.Lloyd }
         quarter: { type: integer, example: 1 }
-        clock: { type: string, example: "09:12" }
+        clock: { type: string, description: "ESPN's game clock as written, not zero-padded.", example: "1:53" }
         returned: { type: boolean }
         return_quarter: { type: integer, description: "`0` when not returned.", example: 2 }
         return_clock: { type: string, description: '`""` when not returned.', example: "12:44" }
@@ -551,7 +552,7 @@ components:
       type: object
       required: [provider, closed, spread, total, moneyline_home, moneyline_away, result]
       properties:
-        provider: { type: string, example: ESPN BET }
+        provider: { type: string, example: DraftKings }
         closed:
           type: boolean
           description: True once the game has started, so each `close` is the closing line. False before kickoff, when `close` is the current line.
@@ -563,7 +564,7 @@ components:
           oneOf:
             - $ref: "#/components/schemas/OddsResult"
             - type: "null"
-          description: "`null` until the game is final, or when the lines are missing."
+          description: "`null` until the game is final, or when the spread or total line is missing."
 
     OddsResult:
       type: object
@@ -752,7 +753,7 @@ components:
           type: string
           description: '`observed` (finished game), `forecast`, or `""` when `status` is not `available`. Other values may appear.'
           example: observed
-        roof_pending: { type: boolean, description: "Roof state not known yet (retractable roof, decision pending)." }
+        roof_pending: { type: boolean, description: "Roof state not known yet (retractable roof, decision pending). Can be true with any `status` except `indoors`." }
         summary: { type: string, description: 'One-line description of the hours; `""` when there are none.', example: "Clear 48°F → 44°F, wind gusts to 18 mph" }
         hours:
           type: array
@@ -769,7 +770,7 @@ components:
           description: 'Known values: `clear`, `cloudy`, `fog`, `rain`, `snow`, `storm`; `""` when unknown. Other values may appear.'
           example: clear
         temperature_f: { type: number, example: 48.2 }
-        precipitation_in: { type: number, description: Inches in the hour., example: 0 }
+        precipitation_in: { type: number, description: "Inches in the hour, including snow's water equivalent.", example: 0 }
         snowfall_in: { type: number, description: Inches in the hour., example: 0 }
         wind_mph: { type: number, example: 6.1 }
         gusts_mph: { type: number, example: 12.4 }
