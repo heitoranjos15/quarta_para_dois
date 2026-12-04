@@ -127,6 +127,17 @@ func TestInjuries_Pre2009(t *testing.T) {
 	assert.NotNil(t, got.Report.Away)
 }
 
+func TestInjuries_NotPublishedSentinel(t *testing.T) {
+	got, err := injuryService(t, fakeInjuries{err: nflverse.ErrInjuriesNotPublished}, nil).Injuries(context.Background(), "2026_06_DAL_GB")
+	require.NoError(t, err)
+
+	assert.Equal(t, "not_published", got.Report.Status)
+	assert.NotNil(t, got.Report.Home)
+	assert.NotNil(t, got.Report.Away)
+	assert.Empty(t, got.Report.Home)
+	assert.Empty(t, got.Report.Away)
+}
+
 func TestInjuries_SourceErrorFails(t *testing.T) {
 	_, err := injuryService(t, fakeInjuries{err: errors.New("boom")}, nil).Injuries(context.Background(), "2026_06_DAL_GB")
 	assert.Error(t, err)

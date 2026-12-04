@@ -471,8 +471,8 @@ components:
         injury: { type: string, description: "Report injury, else practice injury; `\"\"` if neither.", example: Knee }
         report_status:
           type: string
-          description: Game-day designation; `""` when none.
-          enum: [Out, Doubtful, Questionable, ""]
+          description: 'Game-day designation: `Out`, `Doubtful`, `Questionable`, or `""` when not on the game report. Other values may appear.'
+          example: Doubtful
         practice_status: { type: string, description: 'Practice participation; `""` when none.', example: Did Not Participate In Practice }
 
     InGameInjuries:
