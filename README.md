@@ -13,7 +13,7 @@
                                   ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                              GO API                                          │
-│                        (Fly.io - Docker Container)                          │
+│                        (Render - Docker Container)                          │
 │  ┌─────────────┐  ┌──────────────┐  ┌──────────────────────────────────┐  │
 │  │  Chi Router │──│  Handlers    │──│  Aggregation Engine              │  │
 │  │  + Middleware     (Games,      │  │  • Team Comparison Stats       │  │
@@ -31,7 +31,7 @@
 │         │                │                    │                            │
 │         ▼                ▼                    ▼                            │
 │  ┌─────────────────────────────────────────────────────────────────────┐  │
-│  │                      REDIS CACHE (Upstash/Fly.io)                    │  │
+│  │                      REDIS CACHE (Render Key Value)                  │  │
 │  │  Keys: pbp:{season}, sched:{season}, teams, rosters:{season}        │  │
 │  │  TTL: 1 hour (auto-expires)                                         │  │
 │  └─────────────────────────────────────────────────────────────────────┘  │
@@ -138,9 +138,9 @@ Request: GET /api/games/2024_01_LAC_DEN/stats
 ### Infrastructure
 | Component | Platform |
 |-----------|----------|
-| API Hosting | Fly.io (Docker) |
+| API Hosting | Render free tier (Docker) |
 | Frontend Hosting | GitHub Pages (GitHub Actions) |
-| Cache | Redis (Upstash or Fly.io Redis) |
+| Cache | Render Key Value (Redis-compatible, free tier) |
 | CI/CD | GitHub Actions |
 | Data Source | nflverse/nflverse-data GitHub Releases |
 
@@ -295,20 +295,14 @@ npm run build
 
 ## Deployment
 
-### API (Fly.io)
-```bash
-# One-time setup (run from backend/, where fly.toml lives)
-cd backend
-flyctl launch --name quarta-para-dois-api --dockerfile Dockerfile --no-deploy
+### API (Render)
+`render.yaml` defines two free Render services: the API (Docker, `backend/Dockerfile`) and a Key Value instance (Redis-compatible) used as its cache over Render's private network.
 
-# Redis: Upstash free tier. Use the endpoint host:port and password from its dashboard
-fly secrets set REDIS_ADDR=<host>:<port> REDIS_PASSWORD=<token> REDIS_TLS=true GITHUB_TOKEN=...
+1. In Render: **New > Blueprint**, pick this repo. When asked, fill `GITHUB_TOKEN` (any GitHub token with no scopes).
+2. Render builds the API and redeploys on every push to `master` that touches `backend/`.
+3. Check `https://quarta-para-dois-api.onrender.com/health` returns `ok`.
 
-# Deploy (automatic via GitHub Actions on push to master)
-flyctl deploy --remote-only
-```
-
-Add a `FLY_API_TOKEN` repository secret (`fly tokens create deploy`) so the `Deploy API` workflow can deploy.
+Free-tier limits: the API sleeps after ~15 minutes idle (the first request after that takes 30–60 seconds), and the cache holds 25 MB, isn't persisted, and evicts least-recently-used keys when full.
 
 ### Frontend (GitHub Pages)
 - Set the repository's Pages source to the `gh-pages` branch

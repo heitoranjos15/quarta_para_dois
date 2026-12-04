@@ -4,9 +4,9 @@ The full contract is in [`openapi.yaml`](./openapi.yaml) (OpenAPI 3.1). Open it 
 [Swagger Editor](https://editor.swagger.io), import it into Postman, or generate a Swift client
 with [swift-openapi-generator](https://github.com/apple/swift-openapi-generator).
 
-- **Base URL:** `https://quarta-para-dois-api.fly.dev` (local: `http://localhost:8080`)
+- **Base URL:** `https://quarta-para-dois-api.onrender.com` (local: `http://localhost:8080`)
 - **Auth:** none. All endpoints are `GET`.
-- **Cold starts:** the server scales to zero, so the first request after a quiet period can take a few seconds. Use a generous timeout (~30s).
+- **Cold starts:** the server sleeps after ~15 minutes without traffic, and the first request after that takes 30–60 seconds. Use a 60s timeout.
 
 ## Endpoints
 

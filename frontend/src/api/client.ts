@@ -15,7 +15,7 @@ import {
 
 const api = ky.create({
   prefixUrl: import.meta.env.VITE_API_URL || 'http://localhost:8080',
-  timeout: 30000,
+  timeout: 60000, // free hosting sleeps when idle; waking takes up to ~1 min
   retry: 1,
 });
 

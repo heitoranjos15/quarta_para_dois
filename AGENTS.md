@@ -26,9 +26,9 @@ NFL game analytics portal - React frontend + Go API proxying nflverse-data (Parq
 - **Testing**: Vitest + React Testing Library
 
 ### Infrastructure
-- **API Hosting**: Fly.io (Docker)
+- **API Hosting**: Render free tier (Docker)
 - **Frontend Hosting**: GitHub Pages (via Actions)
-- **Cache**: Redis (Upstash or Fly.io Redis)
+- **Cache**: Render Key Value (Redis-compatible, free tier)
 - **CI/CD**: GitHub Actions
 - **Source of Truth**: nflverse/nflverse-data GitHub Releases
 
@@ -102,7 +102,7 @@ quarta_para_dois/
 ```
 ┌─────────────┐     ┌──────────────────┐     ┌─────────────┐     ┌─────────────┐
 │   User      │────▶│  React (Vite)    │────▶│  Go API     │────▶│  Redis      │
-│   Browser   │     │  (GitHub Pages)  │     │  (Fly.io)   │     │  (Upstash)  │
+│   Browser   │     │  (GitHub Pages)  │     │  (Render)   │     │  (Render)   │
 └─────────────┘     └──────────────────┘     └──────┬──────┘     └──────┬──────┘
                                                     │                 │
                                                     ▼                 │
@@ -178,12 +178,8 @@ All responses follow: `{ "data": T, "meta": { "cached": bool, "season": int } }`
 
 ## Deployment
 
-### API (Fly.io)
-```bash
-flyctl launch --name quarta-para-dois-api --dockerfile backend/Dockerfile
-flyctl secrets set REDIS_ADDR=... REDIS_PASSWORD=... GITHUB_TOKEN=...
-flyctl deploy
-```
+### API (Render)
+Defined in `render.yaml` (free Docker web service + free Render Key Value cache). Render redeploys on push to `master` touching `backend/`. See README > Deployment.
 
 ### Frontend (GitHub Pages)
 - Push to `main` triggers `.github/workflows/frontend.yml`

@@ -1,0 +1,38 @@
+# Render Blueprint: the API as a free Docker web service plus a free Key Value
+# (Redis-compatible) cache on Render's private network.
+# Create both from the Render dashboard: New > Blueprint > pick this repo.
+services:
+  - type: web
+    name: quarta-para-dois-api
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    autoDeploy: true
+    buildFilter:
+      paths: ["backend/**"]
+    envVars:
+      - key: ENV
+        value: production
+      # Internal connection: no password, no TLS.
+      - key: REDIS_ADDR
+        fromService:
+          type: keyvalue
+          name: quarta-para-dois-cache
+          property: hostport
+      - key: REDIS_TLS
+        value: "false"
+      # Any GitHub token with no scopes; raises the rate limit for nflverse downloads.
+      - key: GITHUB_TOKEN
+        sync: false
+
+  # Free plan: 25 MB, not persisted. It's only a cache, so evict the least
+  # recently used keys when full instead of rejecting writes.
+  - type: keyvalue
+    name: quarta-para-dois-cache
+    plan: free
+    region: virginia
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: [] # reachable only from Render services in this account
