@@ -14,8 +14,8 @@ info:
       integer **nanoseconds**; `time_of_possession` on `/drives` is an `"M:SS"` string.
 security: []  # no authentication
 servers:
-  - url: https://quarta-para-dois-api.fly.dev
-    description: Production (Fly.io)
+  - url: https://quarta-para-dois-api.onrender.com
+    description: Production (Render free tier; sleeps when idle, first request can take 30–60s)
   - url: http://localhost:8080
     description: Local development
 

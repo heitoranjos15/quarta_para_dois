@@ -21,7 +21,7 @@ docker-compose up -d
 - **Backend**: Go 1.23 + Chi router + Apache Arrow (Parquet) + Redis cache
 - **Frontend**: React 18 + TypeScript + Vite + TanStack Query + Tailwind
 - **Data Source**: nflverse/nflverse-data GitHub Releases (Parquet)
-- **Deployment**: API → Fly.io, Frontend → GitHub Pages
+- **Deployment**: API → Render (free, Docker), Frontend → GitHub Pages
 
 ## Key Files
 

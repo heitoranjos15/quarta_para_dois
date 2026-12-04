@@ -1,0 +1,27 @@
+# Render Blueprint: the API as a free Docker web service.
+# Create it from the Render dashboard: New > Blueprint > pick this repo.
+services:
+  - type: web
+    name: quarta-para-dois-api
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    autoDeploy: true
+    buildFilter:
+      paths: ["backend/**"]
+    envVars:
+      - key: ENV
+        value: production
+      - key: REDIS_TLS
+        value: "true"
+      # Upstash Redis endpoint host:port and password, entered in the dashboard.
+      - key: REDIS_ADDR
+        sync: false
+      - key: REDIS_PASSWORD
+        sync: false
+      # Any GitHub token with no scopes; raises the rate limit for nflverse downloads.
+      - key: GITHUB_TOKEN
+        sync: false

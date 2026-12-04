@@ -5,11 +5,14 @@ on:
     paths: ['frontend/**']
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     env:
-      VITE_API_URL: https://quarta-para-dois-api.fly.dev
+      VITE_API_URL: https://quarta-para-dois-api.onrender.com
       VITE_BASE: /quarta_para_dois/
     steps:
       - uses: actions/checkout@v4
