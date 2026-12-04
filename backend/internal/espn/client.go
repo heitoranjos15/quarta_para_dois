@@ -206,6 +206,16 @@ type rawStatus struct {
 	} `json:"type"`
 }
 
+func (s rawStatus) mapped() Status {
+	switch {
+	case s.Type.Completed:
+		return StatusFinal
+	case s.Type.State == "in":
+		return StatusInProgress
+	}
+	return StatusScheduled
+}
+
 type rawVenue struct {
 	FullName string `json:"fullName"`
 	Address  struct {
@@ -228,19 +238,12 @@ func (re rawEvent) toEvent() (Event, bool) {
 	e := Event{
 		ID:     re.ID,
 		Week:   re.Week.Number,
-		Status: StatusScheduled,
+		Status: status.mapped(),
 		Venue:  comp.Venue.FullName,
 		City:   comp.Venue.Address.City,
 		State:  comp.Venue.Address.State,
 		Indoor: comp.Venue.Indoor,
 	}
-	switch {
-	case status.Type.Completed:
-		e.Status = StatusFinal
-	case status.Type.State == "in":
-		e.Status = StatusInProgress
-	}
-
 	if t, err := time.Parse("2006-01-02T15:04Z", re.Date); err == nil {
 		e.Kickoff = t.UTC()
 	} else if t, err := time.Parse(time.RFC3339, re.Date); err == nil {
