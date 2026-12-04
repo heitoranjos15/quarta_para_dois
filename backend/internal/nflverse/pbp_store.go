@@ -19,6 +19,9 @@ type Options struct {
 	MemoryGames   int           // default 64
 	SeasonRefetch time.Duration // default 1h: min gap between season downloads
 	Now           func() time.Time
+
+	InjuriesURLFormat string        // default "https://github.com/nflverse/nflverse-data/releases/download/injuries/injuries_%d.parquet"
+	InjuriesRefetch   time.Duration // default 1h: min gap between injury downloads of a season
 }
 
 func (o Options) withDefaults() Options {
@@ -33,6 +36,12 @@ func (o Options) withDefaults() Options {
 	}
 	if o.SeasonRefetch <= 0 {
 		o.SeasonRefetch = time.Hour
+	}
+	if o.InjuriesURLFormat == "" {
+		o.InjuriesURLFormat = "https://github.com/nflverse/nflverse-data/releases/download/injuries/injuries_%d.parquet"
+	}
+	if o.InjuriesRefetch <= 0 {
+		o.InjuriesRefetch = time.Hour
 	}
 	if o.Now == nil {
 		o.Now = time.Now

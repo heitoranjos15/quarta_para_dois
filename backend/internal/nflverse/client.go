@@ -2,6 +2,7 @@ package nflverse
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,6 +14,9 @@ import (
 
 	"quarta-para-dois/backend/internal/cache"
 )
+
+// errDownloadNotFound is wrapped by download's error when the server answers 404.
+var errDownloadNotFound = errors.New("not found")
 
 type Client struct {
 	cache       cache.Cache
@@ -27,6 +31,7 @@ type Client struct {
 	gameIndex   *GameIndex
 	gameIndexAt time.Time
 	seasons     map[int]*seasonState
+	injuries    map[int]*injuriesState
 }
 
 func NewClient(c cache.Cache, githubToken string, opts Options) *Client {
@@ -40,7 +45,8 @@ func NewClient(c cache.Cache, githubToken string, opts Options) *Client {
 		httpClient: &http.Client{
 			Timeout: 5 * time.Minute,
 		},
-		seasons: map[int]*seasonState{},
+		seasons:  map[int]*seasonState{},
+		injuries: map[int]*injuriesState{},
 	}
 }
 
@@ -61,6 +67,9 @@ func (c *Client) download(ctx context.Context, url string) ([]byte, error) {
 
 	if resp.StatusCode == 429 {
 		return nil, fmt.Errorf("rate limited by GitHub")
+	}
+	if resp.StatusCode == 404 {
+		return nil, fmt.Errorf("failed to download: status 404: %w", errDownloadNotFound)
 	}
 	if resp.StatusCode != 200 {
 		return nil, fmt.Errorf("failed to download: status %d", resp.StatusCode)
