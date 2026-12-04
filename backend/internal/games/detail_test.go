@@ -80,7 +80,7 @@ func blankVenueIndex(t *testing.T, from, to string) fakeIndex {
 
 func TestGameDetail_Final(t *testing.T) {
 	sum := summaryFromFixture(t, "summary_final_401873007.json")
-	svc := NewService(blankSurfaceIndex(t), detailFake(t, sum, nil), fakeInjuries{})
+	svc := NewService(blankSurfaceIndex(t), detailFake(t, sum, nil), fakeInjuries{}, &fakeWeather{})
 
 	d, err := svc.GameDetail(context.Background(), "2026_06_DAL_GB")
 
@@ -97,7 +97,7 @@ func TestGameDetail_Final(t *testing.T) {
 
 func TestGameDetail_Scheduled(t *testing.T) {
 	sum := summaryFromFixture(t, "summary_scheduled_401873010.json")
-	svc := NewService(sampleIndex(t), detailFake(t, sum, nil), fakeInjuries{})
+	svc := NewService(sampleIndex(t), detailFake(t, sum, nil), fakeInjuries{}, &fakeWeather{})
 
 	d, err := svc.GameDetail(context.Background(), "2026_07_NE_CHI")
 
@@ -110,7 +110,7 @@ func TestGameDetail_Scheduled(t *testing.T) {
 }
 
 func TestGameDetail_SummaryDown(t *testing.T) {
-	svc := NewService(sampleIndex(t), detailFake(t, espn.Summary{}, errors.New("espn down")), fakeInjuries{})
+	svc := NewService(sampleIndex(t), detailFake(t, espn.Summary{}, errors.New("espn down")), fakeInjuries{}, &fakeWeather{})
 
 	d, err := svc.GameDetail(context.Background(), "2026_06_DAL_GB")
 
@@ -124,7 +124,7 @@ func TestGameDetail_SummaryDown(t *testing.T) {
 
 func TestGameDetail_VenueFallbackIndoor(t *testing.T) {
 	sum := espn.Summary{Status: espn.StatusFinal, VenueIndoor: bptr(true), VenueGrass: bptr(false)}
-	svc := NewService(blankVenueIndex(t, ",outdoors,grass,", ",,,"), detailFake(t, sum, nil), fakeInjuries{})
+	svc := NewService(blankVenueIndex(t, ",outdoors,grass,", ",,,"), detailFake(t, sum, nil), fakeInjuries{}, &fakeWeather{})
 
 	d, err := svc.GameDetail(context.Background(), "2026_06_DAL_GB")
 

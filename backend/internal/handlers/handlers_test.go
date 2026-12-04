@@ -14,6 +14,7 @@ import (
 	"quarta-para-dois/backend/internal/aggregation"
 	"quarta-para-dois/backend/internal/games"
 	"quarta-para-dois/backend/internal/nflverse"
+	"quarta-para-dois/backend/internal/weather"
 )
 
 type mockPlaysSource struct {
@@ -88,6 +89,13 @@ func (f *fakeGameService) Injuries(ctx context.Context, id string) (games.GameIn
 			Away:   []games.ReportedPlayer{},
 		},
 	}, nil
+}
+
+func (f *fakeGameService) Weather(ctx context.Context, id string) (games.GameWeather, error) {
+	if _, err := f.Game(ctx, id); err != nil {
+		return games.GameWeather{}, err
+	}
+	return games.GameWeather{Status: "indoors", Hours: []weather.Hour{}}, nil
 }
 
 func testGame() games.Game {
@@ -165,6 +173,7 @@ func setupTestRouter() *chi.Mux {
 		r.Get("/seasons/{year}/weeks", SeasonsWeeksHandler(gs))
 		r.Get("/seasons/{year}/weeks/{week}/games", SeasonsGamesHandler(gs))
 		r.Get("/games/{gameID}/injuries", GameInjuriesHandler(gs))
+		r.Get("/games/{gameID}/weather", GameWeatherHandler(gs))
 		r.Get("/games/{gameID}", GameDetailHandler(gs))
 		r.Get("/games/{gameID}/stats", GameStatsHandler(client))
 		r.Get("/games/{gameID}/plays", GamePlaysHandler(client))
@@ -257,6 +266,25 @@ func TestGameInjuriesHandler(t *testing.T) {
 
 	w = httptest.NewRecorder()
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/games/2024_01_XXX_YYY/injuries", nil))
+	assert.Equal(t, http.StatusNotFound, w.Code)
+}
+
+func TestGameWeatherHandler(t *testing.T) {
+	router := setupTestRouter()
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/games/2024_01_DEN_LAC/weather", nil))
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	var raw struct {
+		Data map[string]any `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &raw))
+	assert.Equal(t, "indoors", raw.Data["status"])
+	assert.Equal(t, []any{}, raw.Data["hours"])
+	assert.Contains(t, raw.Data, "roof_pending")
+
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/games/2024_01_XXX_YYY/weather", nil))
 	assert.Equal(t, http.StatusNotFound, w.Code)
 }
 

@@ -34,7 +34,7 @@ func injuriesFromFixture(t *testing.T) fakeInjuries {
 func injuryService(t *testing.T, inj InjurySource, sumErr error) *Service {
 	t.Helper()
 	f := detailFake(t, summaryFromFixture(t, "summary_final_401873007.json"), sumErr)
-	return NewService(sampleIndex(t), f, inj)
+	return NewService(sampleIndex(t), f, inj, &fakeWeather{})
 }
 
 func names(ps []ReportedPlayer) []string {

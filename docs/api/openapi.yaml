@@ -176,6 +176,36 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  /api/games/{gameID}/weather:
+    get:
+      tags: [Games]
+      summary: Get weather for a game's kickoff window
+      description: |
+        Hourly conditions from kickoff until about 3.5 hours later, in US units (degrees Fahrenheit,
+        mph, inches). `source` is `observed` for finished games and `forecast` otherwise; it is `""`
+        when there are no hours. `status` says what to show: `available`, `indoors` (dome or closed
+        roof; `hours` is `[]`), `not_yet` (kickoff is more than 16 days away) or `not_available`
+        (no kickoff time, unknown stadium, or the weather provider failed). Weather trouble is never
+        a 5xx: only an unknown game is a 404 and a game lookup failure a 503. `roof_pending` is true
+        when the venue has a retractable roof and its position isn't known yet, so the forecast may
+        not apply.
+      operationId: getGameWeather
+      parameters:
+        - $ref: "#/components/parameters/GameID"
+      responses:
+        "200":
+          description: Weather for the game
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data: { $ref: "#/components/schemas/GameWeather" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
   /api/games/{gameID}/stats:
     get:
       tags: [Games]
@@ -708,3 +738,37 @@ components:
         points: { type: integer }
         time_of_possession: { type: string, description: "`M:SS`", example: "7:15" }
         yards: { type: integer }
+
+    GameWeather:
+      type: object
+      required: [status, source, roof_pending, summary, hours]
+      properties:
+        status:
+          type: string
+          description: "`available`, `indoors`, `not_yet` or `not_available`. Other values may appear."
+          example: available
+        source:
+          type: string
+          description: '`observed` (finished game), `forecast`, or `""` when `status` is not `available`. Other values may appear.'
+          example: observed
+        roof_pending: { type: boolean, description: "Retractable roof whose position isn't known yet." }
+        summary: { type: string, description: 'One-line description of the hours; `""` when there are none.', example: "Clear 48°F → 44°F, wind gusts to 18 mph" }
+        hours:
+          type: array
+          description: "`[]` (never null) unless `status` is `available`."
+          items: { $ref: "#/components/schemas/WeatherHour" }
+
+    WeatherHour:
+      type: object
+      required: [time, condition, temperature_f, precipitation_in, snowfall_in, wind_mph, gusts_mph]
+      properties:
+        time: { type: string, format: date-time, description: Start of the hour (UTC). }
+        condition:
+          type: string
+          description: 'Known values: `clear`, `cloudy`, `fog`, `rain`, `snow`, `storm`; `""` when unknown. Other values may appear.'
+          example: clear
+        temperature_f: { type: number, example: 48.2 }
+        precipitation_in: { type: number, description: Inches in the hour., example: 0 }
+        snowfall_in: { type: number, description: Inches in the hour., example: 0 }
+        wind_mph: { type: number, example: 6.1 }
+        gusts_mph: { type: number, example: 12.4 }

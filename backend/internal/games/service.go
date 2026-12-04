@@ -11,6 +11,7 @@ import (
 
 	"quarta-para-dois/backend/internal/espn"
 	"quarta-para-dois/backend/internal/nflverse"
+	"quarta-para-dois/backend/internal/weather"
 )
 
 var ErrNotFound = errors.New("game not found")
@@ -49,15 +50,20 @@ type InjurySource interface {
 	Injuries(ctx context.Context, season int) ([]nflverse.Injury, error)
 }
 
+type WeatherSource interface {
+	Hourly(ctx context.Context, q weather.Query, ttl time.Duration) ([]weather.Hour, error)
+}
+
 type Service struct {
 	ix  IndexSource
 	es  ESPNSource
 	inj InjurySource
+	wx  WeatherSource
 	now func() time.Time
 }
 
-func NewService(ix IndexSource, es ESPNSource, inj InjurySource) *Service {
-	return &Service{ix: ix, es: es, inj: inj, now: time.Now}
+func NewService(ix IndexSource, es ESPNSource, inj InjurySource, wx WeatherSource) *Service {
+	return &Service{ix: ix, es: es, inj: inj, wx: wx, now: time.Now}
 }
 
 func (s *Service) Seasons(ctx context.Context) ([]int, error) {
