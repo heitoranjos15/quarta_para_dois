@@ -13,7 +13,7 @@ type InGameInjury struct {
 	ReturnClock   string
 }
 
-const playerRef = `\b([A-Z]{2,3})-(?:\d+-)?([A-Z]\.[A-Za-z.'\- ]+?)`
+const playerRef = `\b([A-Z]{2,3})-(?:\d+-)?([A-Z][a-z]{0,3}\.[A-Za-z.'\- ]+?)`
 
 var (
 	injuredRe  = regexp.MustCompile(playerRef + ` was injured during the play`)

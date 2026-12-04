@@ -60,3 +60,15 @@ func TestParseInGameInjuries_TwiceInjured(t *testing.T) {
 	assert.False(t, got[1].Returned)
 	assert.Equal(t, 3, got[1].Quarter)
 }
+
+func TestParseInGameInjuries_MultiLetterInitials(t *testing.T) {
+	got := ParseInGameInjuries([]SummaryPlay{
+		{Text: "JAX-41-Jos.Allen was injured during the play.", Quarter: 1, Clock: "9:12"},
+		{Text: "BUF-Ja.Williams was injured during the play.", Quarter: 2, Clock: "4:00"},
+		{Text: "Injury Update: BUF-Ja.Williams has returned to the game.", Quarter: 3, Clock: "15:00"},
+	})
+	assert.Equal(t, []InGameInjury{
+		{Team: "JAX", Player: "Jos.Allen", Quarter: 1, Clock: "9:12"},
+		{Team: "BUF", Player: "Ja.Williams", Quarter: 2, Clock: "4:00", Returned: true, ReturnQuarter: 3, ReturnClock: "15:00"},
+	}, got)
+}

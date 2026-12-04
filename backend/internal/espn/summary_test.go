@@ -148,12 +148,43 @@ func TestSummary_Upstream500(t *testing.T) {
 }
 
 func TestSummaryTTL(t *testing.T) {
-	ttl, ok := summaryTTL(Summary{Status: StatusFinal})
+	now := time.Date(2026, 10, 22, 12, 0, 0, 0, time.UTC)
+	ttl, ok := summaryTTL(Summary{Status: StatusFinal}, now)
 	assert.True(t, ok)
 	assert.Equal(t, 30*24*time.Hour, ttl)
-	ttl, ok = summaryTTL(Summary{Status: StatusScheduled})
+	ttl, ok = summaryTTL(Summary{Status: StatusScheduled}, now)
 	assert.True(t, ok)
 	assert.Equal(t, time.Hour, ttl)
-	_, ok = summaryTTL(Summary{Status: StatusInProgress})
+	ttl, ok = summaryTTL(Summary{Status: StatusScheduled, Kickoff: now.Add(5 * time.Hour)}, now)
+	assert.True(t, ok)
+	assert.Equal(t, time.Hour, ttl)
+	_, ok = summaryTTL(Summary{Status: StatusInProgress}, now)
 	assert.False(t, ok)
+}
+
+// A page view shortly before kickoff must not cache a no-plays summary into the live game.
+func TestSummaryTTL_EndsAtKickoff(t *testing.T) {
+	now := time.Date(2026, 10, 22, 12, 0, 0, 0, time.UTC)
+	ttl, ok := summaryTTL(Summary{Status: StatusScheduled, Kickoff: now.Add(10 * time.Minute)}, now)
+	assert.True(t, ok)
+	assert.LessOrEqual(t, ttl, 10*time.Minute)
+	assert.Equal(t, 10*time.Minute, ttl)
+}
+
+func TestSummaryTTL_PastKickoffStillScheduled(t *testing.T) {
+	now := time.Date(2026, 10, 22, 12, 0, 0, 0, time.UTC)
+	ttl, ok := summaryTTL(Summary{Status: StatusScheduled, Kickoff: now.Add(-5 * time.Minute)}, now)
+	assert.True(t, ok)
+	assert.Equal(t, recheckTTL, ttl)
+}
+
+func TestSummary_DecodesKickoff(t *testing.T) {
+	f := newFakeESPN(t, fixture(t, "summary_scheduled_401873010.json"))
+	s, err := f.client(t).Summary(context.Background(), "401873010")
+	require.NoError(t, err)
+	assert.True(t, s.Kickoff.Equal(time.Date(2026, 10, 23, 0, 15, 0, 0, time.UTC)), s.Kickoff)
+
+	var raw rawSummary
+	require.NoError(t, json.Unmarshal([]byte(`{"header":{"competitions":[{"date":"2026-10-23T00:15:00-04:00"}]}}`), &raw))
+	assert.True(t, raw.toSummary().Kickoff.Equal(time.Date(2026, 10, 23, 4, 15, 0, 0, time.UTC)))
 }

@@ -131,6 +131,17 @@ func scoreboardTTL(events []Event, now time.Time) (ttl time.Duration, cacheable 
 	return ttl, true
 }
 
+// parseESPNDate reads ESPN's dates ("2026-10-19T00:20Z" or RFC 3339) as UTC; zero when unparseable.
+func parseESPNDate(s string) time.Time {
+	if t, err := time.Parse("2006-01-02T15:04Z", s); err == nil {
+		return t.UTC()
+	}
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t.UTC()
+	}
+	return time.Time{}
+}
+
 // teamSlug maps an nflverse abbreviation to ESPN's team slug.
 func teamSlug(nflverseAbbr string) string {
 	switch a := strings.ToUpper(nflverseAbbr); a {
@@ -244,11 +255,7 @@ func (re rawEvent) toEvent() (Event, bool) {
 		State:  comp.Venue.Address.State,
 		Indoor: comp.Venue.Indoor,
 	}
-	if t, err := time.Parse("2006-01-02T15:04Z", re.Date); err == nil {
-		e.Kickoff = t.UTC()
-	} else if t, err := time.Parse(time.RFC3339, re.Date); err == nil {
-		e.Kickoff = t.UTC()
-	}
+	e.Kickoff = parseESPNDate(re.Date)
 
 	for _, cp := range comp.Competitors {
 		var score *int

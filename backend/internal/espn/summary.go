@@ -39,6 +39,7 @@ type SummaryPlay struct {
 
 type Summary struct {
 	Status      Status
+	Kickoff     time.Time  // zero when ESPN gives no parseable date
 	Officials   []Official // Referee first, then by Order
 	VenueGrass  *bool
 	VenueIndoor *bool
@@ -60,7 +61,7 @@ func (c *Client) Summary(ctx context.Context, espnID string) (Summary, error) {
 	if err != nil {
 		return Summary{}, err
 	}
-	if ttl, cacheable := summaryTTL(s); cacheable {
+	if ttl, cacheable := summaryTTL(s, c.now()); cacheable {
 		if err := c.cache.Set(ctx, key, s, ttl); err != nil {
 			slog.Warn("cache set", "key", key, "err", err)
 		}
@@ -68,15 +69,20 @@ func (c *Client) Summary(ctx context.Context, espnID string) (Summary, error) {
 	return s, nil
 }
 
-// summaryTTL: finished games are kept 30 days, scheduled ones 1 hour, live ones not at all.
-func summaryTTL(s Summary) (time.Duration, bool) {
+// summaryTTL: finished games are kept 30 days, live ones not at all. Scheduled ones are kept
+// 1 hour, or only until kickoff if that is sooner (recheckTTL once kickoff has passed), so a
+// pre-game summary is never served into the live game — the same rule as scoreboardTTL.
+func summaryTTL(s Summary, now time.Time) (time.Duration, bool) {
 	switch s.Status {
 	case StatusFinal:
 		return finalTTL, true
 	case StatusInProgress:
 		return 0, false
 	}
-	return upcomingTTL, true
+	if s.Kickoff.IsZero() {
+		return upcomingTTL, true
+	}
+	return min(upcomingTTL, max(s.Kickoff.Sub(now), recheckTTL)), true
 }
 
 func (c *Client) fetchSummary(ctx context.Context, url string) (Summary, error) {
@@ -107,6 +113,7 @@ func (c *Client) fetchSummary(ctx context.Context, url string) (Summary, error) 
 type rawSummary struct {
 	Header struct {
 		Competitions []struct {
+			Date   string    `json:"date"`
 			Status rawStatus `json:"status"`
 		} `json:"competitions"`
 	} `json:"header"`
@@ -174,6 +181,7 @@ func (r rawSummary) toSummary() Summary {
 	}
 	if len(r.Header.Competitions) > 0 {
 		s.Status = r.Header.Competitions[0].Status.mapped()
+		s.Kickoff = parseESPNDate(r.Header.Competitions[0].Date)
 	}
 
 	for _, o := range r.GameInfo.Officials {
