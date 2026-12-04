@@ -25,32 +25,41 @@ type GameWeather struct {
 	Hours       []weather.Hour `json:"hours"` // never null
 }
 
-func noWeather(status string) GameWeather {
-	return GameWeather{Status: status, Hours: []weather.Hour{}}
+func noWeather(status string, roofPending bool) GameWeather {
+	return GameWeather{Status: status, RoofPending: roofPending, Hours: []weather.Hour{}}
 }
 
 // Weather is the conditions for the game's kickoff window: observed once the game is final,
 // forecast before. Weather trouble never fails the request; only a missing game does.
 func (s *Service) Weather(ctx context.Context, gameID string) (GameWeather, error) {
-	g, err := s.GameDetail(ctx, gameID)
+	g, err := s.Game(ctx, gameID)
 	if err != nil {
 		return GameWeather{}, err
 	}
 	final := g.Status == string(espn.StatusFinal)
+	if g.Roof == "" && final {
+		// Only a finished game without an nflverse roof needs ESPN's venue.indoor (GameDetail's fallback).
+		d, err := s.GameDetail(ctx, gameID)
+		if err != nil {
+			return GameWeather{}, err
+		}
+		g = d.Game
+	}
 
 	if g.Roof == "dome" || g.Roof == "closed" || (g.Roof == "" && final && g.Indoor) {
-		return noWeather("indoors"), nil
+		return noWeather("indoors", false), nil
 	}
+	// A retractable roof with no decision yet; reported with every status below.
 	roofPending := g.Roof == "" && !final
 
 	kickoff, err := time.Parse(time.RFC3339, g.Kickoff)
 	if err != nil {
-		return noWeather("not_available"), nil
+		return noWeather("not_available", roofPending), nil
 	}
 	coord, ok := weather.StadiumCoord(g.StadiumID)
 	if !ok {
 		slog.Warn("no coordinates for stadium; weather not available", "game_id", gameID, "stadium_id", g.StadiumID)
-		return noWeather("not_available"), nil
+		return noWeather("not_available", roofPending), nil
 	}
 
 	now := s.now()
@@ -67,7 +76,7 @@ func (s *Service) Weather(ctx context.Context, gameID string) (GameWeather, erro
 	// Compared on whole UTC dates: the provider rejects any window ending past the last allowed day.
 	lastForecastDay := now.UTC().Truncate(24*time.Hour).AddDate(0, 0, forecastHorizonDays)
 	if q.To.Truncate(24 * time.Hour).After(lastForecastDay) {
-		return noWeather("not_yet"), nil
+		return noWeather("not_yet", roofPending), nil
 	}
 
 	var ttl time.Duration
@@ -82,10 +91,10 @@ func (s *Service) Weather(ctx context.Context, gameID string) (GameWeather, erro
 	hours, err := s.wx.Hourly(ctx, q, ttl)
 	if err != nil {
 		slog.Warn("weather unavailable", "game_id", gameID, "err", err)
-		return noWeather("not_available"), nil
+		return noWeather("not_available", roofPending), nil
 	}
 	if len(hours) == 0 {
-		return noWeather("not_available"), nil
+		return noWeather("not_available", roofPending), nil
 	}
 	return GameWeather{
 		Status:      "available",

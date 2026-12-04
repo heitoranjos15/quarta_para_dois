@@ -138,6 +138,9 @@ func (s *Service) inGameInjuries(ctx context.Context, g Game) *InGameInjuries {
 		slog.Warn("ESPN summary unavailable; injuries without in-game section", "game_id", g.GameID, "err", err)
 		return nil
 	}
+	if len(sum.Plays) == 0 {
+		return nil // no play text yet: unknown, not "no injuries"
+	}
 	out := &InGameInjuries{Home: []InGamePlayer{}, Away: []InGamePlayer{}}
 	for _, inj := range espn.ParseInGameInjuries(sum.Plays) {
 		p := InGamePlayer{

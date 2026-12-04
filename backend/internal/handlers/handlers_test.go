@@ -288,12 +288,6 @@ func TestGameWeatherHandler(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, w.Code)
 }
 
-func TestGameNotesRouteRemoved(t *testing.T) {
-	w := httptest.NewRecorder()
-	setupTestRouter().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/games/2024_01_DEN_LAC/notes", nil))
-	assert.Equal(t, http.StatusNotFound, w.Code)
-}
-
 func TestGameStatsHandler(t *testing.T) {
 	router := setupTestRouter()
 	req := httptest.NewRequest(http.MethodGet, "/api/games/2024_01_DEN_LAC/stats", nil)

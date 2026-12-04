@@ -257,3 +257,66 @@ func TestWeather_GameNotFound(t *testing.T) {
 	_, err := svc.Weather(context.Background(), "2026_06_XXX_YYY")
 	assert.ErrorIs(t, err, ErrNotFound)
 }
+
+// countingSummary counts ESPN summary downloads on top of the shared fakeESPN.
+type countingSummary struct {
+	*fakeESPN
+	summary espn.Summary
+	n       *int
+}
+
+func (f countingSummary) Summary(context.Context, string) (espn.Summary, error) {
+	*f.n++
+	return f.summary, nil
+}
+
+// A retractable roof with no decision is pending whatever the weather status is.
+func TestWeather_RoofPendingOnEveryStatus(t *testing.T) {
+	cases := []struct {
+		name   string
+		edits  map[string]string
+		status string
+	}{
+		{"not_yet", map[string]string{"roof": "", "stadium_id": "ATL97", "gameday": "2026-12-24"}, "not_yet"},
+		{"not_available", map[string]string{"roof": "", "stadium_id": "ZZZ99", "gameday": "2026-12-10"}, "not_available"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			svc := weatherService(t, weatherIndex(t, "2026_15_ATL_WAS", c.edits), &fakeWeather{hours: fiveHours()})
+
+			got, err := svc.Weather(context.Background(), "2026_15_ATL_WAS")
+
+			require.NoError(t, err)
+			assert.Equal(t, c.status, got.Status)
+			assert.True(t, got.RoofPending)
+		})
+	}
+}
+
+// Only a final game without an nflverse roof needs ESPN's venue.indoor; nothing else downloads the summary.
+func TestWeather_SummaryOnlyForFinalWithoutRoof(t *testing.T) {
+	cases := []struct {
+		name   string
+		gameID string
+		edits  map[string]string
+		want   int
+	}{
+		{"scheduled, roof unknown", "2026_15_ATL_WAS", map[string]string{"roof": "", "stadium_id": "ATL97", "gameday": "2026-12-10"}, 0},
+		{"final, roof known", "2026_06_DAL_GB", map[string]string{}, 0},
+		{"final, roof unknown", "2026_06_DAL_GB", map[string]string{"roof": ""}, 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			n := 0
+			es := countingSummary{fakeESPN: newFake(t), summary: espn.Summary{Status: espn.StatusFinal, VenueIndoor: bptr(false)}, n: &n}
+			svc := NewService(weatherIndex(t, c.gameID, c.edits), es, fakeInjuries{}, &fakeWeather{hours: fiveHours()})
+			svc.now = func() time.Time { return weatherNow }
+
+			got, err := svc.Weather(context.Background(), c.gameID)
+
+			require.NoError(t, err)
+			assert.Equal(t, "available", got.Status)
+			assert.Equal(t, c.want, n)
+		})
+	}
+}

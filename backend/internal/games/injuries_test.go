@@ -80,6 +80,19 @@ func TestInjuries_InGameFinal(t *testing.T) {
 	assert.Equal(t, "12:44", got.InGame.Home[0].ReturnClock)
 }
 
+// A summary without play text (ESPN hasn't published plays yet) can't say "no injuries".
+func TestInjuries_NoPlaysIsUnknown(t *testing.T) {
+	sum := summaryFromFixture(t, "summary_final_401873007.json")
+	sum.Plays = nil
+	f := detailFake(t, sum, nil)
+	svc := NewService(sampleIndex(t), f, injuriesFromFixture(t), &fakeWeather{})
+
+	got, err := svc.Injuries(context.Background(), "2026_06_DAL_GB")
+	require.NoError(t, err)
+	assert.Nil(t, got.InGame)
+	assert.Equal(t, "available", got.Report.Status)
+}
+
 func TestInjuries_Scheduled(t *testing.T) {
 	got, err := injuryService(t, injuriesFromFixture(t), nil).Injuries(context.Background(), "2026_07_NE_CHI")
 	require.NoError(t, err)
