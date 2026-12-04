@@ -303,7 +303,7 @@
   ```
 - Defaults: `ForecastURL = "https://api.open-meteo.com/v1/forecast"`, `ArchiveURL = "https://archive-api.open-meteo.com/v1/archive"`. Query string: `latitude`, `longitude`, `hourly=temperature_2m,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m`, `temperature_unit=fahrenheit`, `wind_speed_unit=mph`, `precipitation_unit=inch`, `timezone=GMT`, `start_date`/`end_date` = the UTC dates of From/To. Returned hours are filtered to `[From, To]`. Cache key `weather:v1:{lat:.3f}:{lon:.3f}:{From unix}:{To unix}:{forecast|archive}`.
 - `Condition`: 0,1 → clear; 2,3 → cloudy; 45,48 → fog; 51–57, 61–67, 80–82 → rain; 71–77, 85, 86 → snow; 95–99 → storm; else `""`.
-- `Summarize` (empty input → `""`): `"{Cond0} {T0}°F"`. If the last hour's condition differs: `"{Cond0} → {CondN}"`. If the rounded last temperature differs: `"… {T0}°F → {TN}°F"`. Then `", wind gusts to {max gust} mph"` when the max gust ≥ 15, `", {sum precip:.2f} in rain"` when > 0, `", {sum snow:.1f} in snow"` when > 0. Conditions are capitalized and temperatures and gusts rounded to whole numbers. Example: `"Clear 56°F → 49°F, wind gusts to 17 mph"`.
+- `Summarize` (empty input → `""`): `"{Cond0} {T0}°F"`. If the last hour's condition differs: `"{Cond0} → {CondN} {T0}°F"`. If the rounded last temperature differs: `"… {T0}°F → {TN}°F"`. Then `", wind gusts to {max gust} mph"` when the max gust ≥ 15, `", {sum precip:.2f} in precipitation"` when > 0 (Open-Meteo's precipitation includes snow's water equivalent), `", {sum snow:.1f} in snow"` when > 0. Conditions are capitalized and temperatures and gusts rounded to whole numbers. Example: `"Clear 56°F → 49°F, wind gusts to 17 mph"`.
 - `stadiums.go`, approximate coordinates:
 
   | id | lat, lon | id | lat, lon | id | lat, lon |
@@ -328,7 +328,7 @@
 - [ ] **Step 1: Write the failing tests:**
   - `TestStadiumCoord`: `GNB00` → `{44.501, -88.062}`, true; all 47 IDs present; `XXX00` → false.
   - `TestCondition`: one code from each band, plus `4 → ""`.
-  - `TestSummarize`: the example above (hours: clear 56°F, …, clear 49°F, max gust 17); a constant-temperature, gusts-below-15 case → `"Cloudy 40°F"`; rain 0.12 in + clear → rain → `"Clear → Rain 61°F → 58°F, 0.12 in rain"`; empty → `""`.
+  - `TestSummarize`: the example above (hours: clear 56°F, …, clear 49°F, max gust 17); a constant-temperature, gusts-below-15 case → `"Cloudy 40°F"`; rain 0.12 in + clear → rain → `"Clear → Rain 61°F → 58°F, 0.12 in precipitation"`; clear → cloudy at a constant 40°F → `"Clear → Cloudy 40°F"`; empty → `""`.
   - `TestHourly_RequestAndFilter` (httptest): asserts the query parameters above (units, `timezone=GMT`, `start_date=2026-10-19`, `end_date=2026-10-19` for From 00:00Z / To 04:00Z) and returns 24 hourly rows; the result has exactly 5 hours with mapped conditions.
   - `TestHourly_Archive`: `Archive: true` hits the archive URL.
   - `TestHourly_TTLZeroNotCached`: two calls with ttl 0 → 2 requests; with ttl 1h → 1.

@@ -25,6 +25,8 @@ func Summarize(hours []Hour) string {
 		fmt.Fprintf(&b, "%s → %s", capitalize(first.Condition), capitalize(last.Condition))
 		if tN != t0 {
 			fmt.Fprintf(&b, " %.0f°F → %.0f°F", t0, tN)
+		} else {
+			fmt.Fprintf(&b, " %.0f°F", t0)
 		}
 	} else {
 		fmt.Fprintf(&b, "%s %.0f°F", capitalize(first.Condition), t0)
@@ -36,7 +38,7 @@ func Summarize(hours []Hour) string {
 		fmt.Fprintf(&b, ", wind gusts to %.0f mph", g)
 	}
 	if precip > 0 {
-		fmt.Fprintf(&b, ", %.2f in rain", precip)
+		fmt.Fprintf(&b, ", %.2f in precipitation", precip) // includes snow's water equivalent
 	}
 	if snow > 0 {
 		fmt.Fprintf(&b, ", %.1f in snow", snow)
