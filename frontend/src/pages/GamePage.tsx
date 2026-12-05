@@ -7,10 +7,12 @@ import { GameHeader } from '../components/game/GameHeader';
 import { SummaryTab } from '../components/game/SummaryTab';
 import { DriveList } from '../components/pbp/DriveList';
 import { NotesTab } from '../components/notes';
+import { BoxScoreTab } from '../components/boxscore/BoxScoreTab';
+import { isNotFound } from '../utils/http';
 import { TeamStatsTab } from '../components/stats/TeamStatsTab';
 import { useGameStats } from '../hooks/useGameStats';
 import { useTeamColors } from '../utils/teamColors';
-import type { Game } from '../api/types';
+import type { Game, GameDetail } from '../api/types';
 
 const TABS = [
   { id: 'summary', label: 'Summary' },
@@ -68,7 +70,7 @@ export function GamePage() {
               <SummaryTab game={game} />
             </TabPanel>
             <TabPanel id="boxscore">
-              <h2 className="text-lg font-semibold text-ink">Box Score</h2>
+              <BoxScorePanel game={game} />
             </TabPanel>
             <TabPanel id="pbp">
               <DriveByPlayWrapper gameId={gameId} homeTeam={game.home_team} awayTeam={game.away_team} />
@@ -86,7 +88,10 @@ export function GamePage() {
   );
 }
 
-const isNotFound = (e: unknown) => (e as { response?: { status?: number } }).response?.status === 404;
+function BoxScorePanel({ game }: { game: GameDetail }) {
+  const { data: box, isLoading, error } = useBoxScore(game.game_id);
+  return <BoxScoreTab box={box} game={game} isLoading={isLoading} error={error} />;
+}
 
 function TeamStatsPanel({ game }: { game: Game }) {
   const colors = useTeamColors(game);
