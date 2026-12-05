@@ -93,15 +93,16 @@ type WeatherSource interface {
 }
 
 type Service struct {
-	ix  IndexSource
-	es  ESPNSource
-	inj InjurySource
-	wx  WeatherSource
-	now func() time.Time
+	ix    IndexSource
+	es    ESPNSource
+	inj   InjurySource
+	wx    WeatherSource
+	plays PlaysSource
+	now   func() time.Time
 }
 
-func NewService(ix IndexSource, es ESPNSource, inj InjurySource, wx WeatherSource) *Service {
-	return &Service{ix: ix, es: es, inj: inj, wx: wx, now: time.Now}
+func NewService(ix IndexSource, es ESPNSource, inj InjurySource, wx WeatherSource, plays PlaysSource) *Service {
+	return &Service{ix: ix, es: es, inj: inj, wx: wx, plays: plays, now: time.Now}
 }
 
 func (s *Service) Seasons(ctx context.Context) ([]int, error) {

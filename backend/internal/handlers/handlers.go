@@ -28,6 +28,7 @@ type GameService interface {
 	GameDetail(ctx context.Context, gameID string) (games.GameDetail, error)
 	Injuries(ctx context.Context, gameID string) (games.GameInjuries, error)
 	Weather(ctx context.Context, gameID string) (games.GameWeather, error)
+	BoxScore(ctx context.Context, gameID string) (games.BoxScore, error)
 	TeamGames(ctx context.Context, abbr string, season int) ([]games.Game, error)
 }
 
@@ -204,6 +205,29 @@ func GameDetailHandler(gs GameService) http.HandlerFunc {
 			return
 		}
 		respond(w, detail, false, detail.Season, http.StatusOK)
+	}
+}
+
+func GameBoxScoreHandler(gs GameService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		gameID := chi.URLParam(r, "gameID")
+		season, _, ok := parseGameID(gameID)
+		if !ok {
+			respondError(w, "invalid game id", http.StatusBadRequest)
+			return
+		}
+		bs, err := gs.BoxScore(r.Context(), gameID)
+		switch {
+		case errors.Is(err, games.ErrBoxScoreNotAvailable):
+			respondError(w, "box score not available yet", http.StatusNotFound)
+		case errors.Is(err, games.ErrNotFound):
+			respondError(w, "game not found", http.StatusNotFound)
+		case err != nil:
+			slog.Error("fetch box score", "game_id", gameID, "err", err)
+			respondError(w, "failed to fetch box score", http.StatusServiceUnavailable)
+		default:
+			respond(w, bs, false, season, http.StatusOK)
+		}
 	}
 }
 

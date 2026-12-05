@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -40,8 +41,9 @@ func (m *mockPlaysSource) GamePlays(ctx context.Context, gameID string) ([]nflve
 }
 
 type fakeGameService struct {
-	games []games.Game
-	err   error
+	games  []games.Game
+	err    error
+	boxErr error
 }
 
 func (f *fakeGameService) Seasons(context.Context) ([]int, error) { return []int{2023, 2024}, f.err }
@@ -102,6 +104,19 @@ func (f *fakeGameService) Weather(ctx context.Context, id string) (games.GameWea
 		return games.GameWeather{}, err
 	}
 	return games.GameWeather{Status: "indoors", Hours: []weather.Hour{}}, nil
+}
+
+func (f *fakeGameService) BoxScore(ctx context.Context, id string) (games.BoxScore, error) {
+	if _, err := f.Game(ctx, id); err != nil {
+		return games.BoxScore{}, err
+	}
+	if f.boxErr != nil {
+		return games.BoxScore{}, f.boxErr
+	}
+	return games.BoxScore{
+		TeamStats: []games.BoxTeamStat{{Name: "firstDowns", Label: "1st Downs", Home: "20", Away: "24"}},
+		Players:   []games.BoxCategory{{Team: "DEN", Category: "passing", Athletes: []games.BoxAthlete{{Name: "Bo Nix", ShortName: "B.Nix"}}}},
+	}, nil
 }
 
 func testGame() games.Game {
@@ -182,6 +197,7 @@ func setupTestRouter() *chi.Mux {
 		r.Get("/seasons/{year}/weeks/{week}/games", SeasonsGamesHandler(gs))
 		r.Get("/games/{gameID}/injuries", GameInjuriesHandler(gs))
 		r.Get("/games/{gameID}/weather", GameWeatherHandler(gs))
+		r.Get("/games/{gameID}/boxscore", GameBoxScoreHandler(gs))
 		r.Get("/games/{gameID}", GameDetailHandler(gs))
 		r.Get("/games/{gameID}/stats", GameStatsHandler(client))
 		r.Get("/games/{gameID}/plays", GamePlaysHandler(client))
@@ -527,4 +543,36 @@ func TestSeasonCalendarHandler_UpstreamError(t *testing.T) {
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/seasons/2026/calendar", nil))
 	assert.Equal(t, http.StatusServiceUnavailable, w.Code)
+}
+
+func TestGameBoxScoreHandler(t *testing.T) {
+	get := func(gs *fakeGameService, id string) *httptest.ResponseRecorder {
+		r := chi.NewRouter()
+		r.Get("/api/games/{gameID}/boxscore", GameBoxScoreHandler(gs))
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/games/"+id+"/boxscore", nil))
+		return w
+	}
+	gs := &fakeGameService{games: []games.Game{testGame()}}
+
+	w := get(gs, "2024_01_DEN_LAC")
+	assert.Equal(t, http.StatusOK, w.Code)
+	var ok struct {
+		Data struct {
+			TeamStats []map[string]any `json:"team_stats"`
+			Players   []map[string]any `json:"players"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &ok))
+	assert.Equal(t, "20", ok.Data.TeamStats[0]["home"])
+	assert.Contains(t, ok.Data.Players[0], "total_epa")
+	assert.Nil(t, ok.Data.Players[0]["total_epa"])
+
+	w = get(&fakeGameService{games: gs.games, boxErr: games.ErrBoxScoreNotAvailable}, "2024_01_DEN_LAC")
+	assert.Equal(t, http.StatusNotFound, w.Code)
+	assert.JSONEq(t, `{"error":"box score not available yet"}`, w.Body.String())
+
+	assert.Equal(t, http.StatusNotFound, get(gs, "2024_01_XXX_YYY").Code)
+	assert.Equal(t, http.StatusBadRequest, get(gs, "bogus").Code)
+	assert.Equal(t, http.StatusServiceUnavailable, get(&fakeGameService{games: gs.games, boxErr: errors.New("boom")}, "2024_01_DEN_LAC").Code)
 }

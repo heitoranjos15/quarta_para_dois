@@ -20,6 +20,7 @@ with [swift-openapi-generator](https://github.com/apple/swift-openapi-generator)
 | `GET /api/games/{gameID}` | `GameDetail` (`Game` + `officials` + `odds`) |
 | `GET /api/games/{gameID}/injuries` | `GameInjuries` (`report` + `in_game`) |
 | `GET /api/games/{gameID}/weather` | `GameWeather` (`status` + `hours`) |
+| `GET /api/games/{gameID}/boxscore` | `BoxScore` (`team_stats` + `players`, with per-player EPA) |
 | `GET /api/games/{gameID}/stats` | `TeamComparisonStats` |
 | `GET /api/games/{gameID}/plays?quarter=&drive=` | `[QuarterPlays]` |
 | `GET /api/games/{gameID}/drives` | `DriveSummaryResponse` |
@@ -132,6 +133,22 @@ The example shows one leader (a game has up to three, one each for `pass`, `rush
 - `report.status` is `available`, `not_published` (no rows for the game's week yet; `home` and `away` are `[]`) or `not_available` (seasons before 2009). Treat the last two as "no data", not "no injuries".
 - Report players are sorted Out, Doubtful, Questionable, other statuses, then no status; ties by name.
 - `in_game` is `null` before kickoff, when ESPN's summary is unavailable, or when it has no play text yet. When present, empty `home`/`away` mean no injuries were noted. Names are as written in play text (e.g. `M.Lloyd`); `clock` is ESPN's game clock as written, not zero-padded (`"1:53"`); `return_quarter` is `0` and `return_clock` is `""` when `returned` is false.
+
+`GET /api/games/{gameID}/boxscore` returns:
+
+```json
+{
+  "team_stats": [{ "name": "firstDowns", "label": "1st Downs", "home": "20", "away": "24" }],
+  "players": [{
+    "team": "DAL", "category": "passing", "labels": ["C/ATT", "YDS"], "totals": ["22/33", "255"], "total_epa": -1.8,
+    "athletes": [{ "name": "Dak Prescott", "short_name": "D.Prescott", "jersey": "4", "stats": ["22/33", "258"], "epa": -1.8 }]
+  }]
+}
+```
+
+- `team_stats` values are ESPN's display strings, one row per stat with `home` and `away` side by side. `players` lists the away team's categories first, then home. `labels`, `totals` and each athlete's `stats` line up by position. Both lists are `[]` before kickoff.
+- `epa` and `total_epa` are only set for `passing`, `rushing` and `receiving`. They are `null` (never `0`) until play-by-play is published, when a player can't be matched by name, and when two athletes in a table share a `short_name`. Show `null` as "no data". `total_epa` sums the athletes that have an EPA.
+- 404 `{"error":"box score not available yet"}` when ESPN has no box score for the game.
 
 `GET /api/games/{gameID}/weather` returns hourly conditions from kickoff to about 3.5 hours later, in US units (°F, mph, inches):
 

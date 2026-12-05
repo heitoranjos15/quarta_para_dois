@@ -8,6 +8,7 @@ A read-only JSON API for NFL schedules, scores, team stats, drives, play-by-play
 - `GET /api/games/{gameID}` now returns `officials` and `odds`.
 - New `GET /api/games/{gameID}/injuries`.
 - New `GET /api/games/{gameID}/weather`.
+- New `GET /api/games/{gameID}/boxscore`.
 - `GET /api/games/{gameID}/notes` is **removed**.
 
 ---
@@ -66,6 +67,7 @@ Errors return a non-2xx status and `{ "error": "<message>" }`.
 | `GET /api/games/{gameID}` | `GameDetail` | 400, 404, 503 |
 | `GET /api/games/{gameID}/injuries` **(new)** | `GameInjuries` | 400, 404, 503 |
 | `GET /api/games/{gameID}/weather` **(new)** | `GameWeather` | 400, 404, 503 |
+| `GET /api/games/{gameID}/boxscore` **(new)** | `BoxScore` | 400, 404, 503 |
 | `GET /api/games/{gameID}/stats` | `TeamComparisonStats` | 400, 404, 503 |
 | `GET /api/games/{gameID}/plays?quarter=&drive=` | `[QuarterPlays]` | 400, 404, 503 |
 | `GET /api/games/{gameID}/drives` | `DriveSummaryResponse` | 400, 404, 503 |
@@ -312,6 +314,34 @@ Example:
 }
 ```
 
+### 3.4a BoxScore (`/games/{gameID}/boxscore`) — new
+
+| Field | Type | Notes |
+|---|---|---|
+| `team_stats` | `[BoxTeamStat]` | ESPN's order; `[]` before kickoff |
+| `players` | `[BoxCategory]` | Away team's categories first, then home; `[]` before kickoff |
+
+**BoxTeamStat:** `name` (ESPN key, e.g. `firstDowns`), `label` (e.g. `1st Downs`), `home` and `away` (String, ESPN's display values).
+
+**BoxCategory**
+
+| Field | Type | Notes |
+|---|---|---|
+| `team` | String | Team abbreviation |
+| `category` | String | `passing`, `rushing`, `receiving`, `fumbles`, `defensive`, ... Open string; other values may appear |
+| `labels` | `[String]` | Column headers |
+| `totals` | `[String]` | Team row, aligned with `labels` |
+| `total_epa` | Double? | Sum of the athletes' EPA; `null` when none have one |
+| `athletes` | `[BoxAthlete]` | |
+
+**BoxAthlete:** `name`, `short_name` (nflverse style, e.g. `D.Prescott`), `jersey` (String, may be `""`), `stats` (`[String]`, aligned with `labels`), `epa` (Double?).
+
+EPA rules:
+- Only `passing`, `rushing` and `receiving` have EPA; other categories are always `null`.
+- `epa` is the sum over the player's passes (passing), rushes (rushing) or targets (receiving) in nflverse play-by-play.
+- `epa` and `total_epa` are `null`, **never** `0`, when play-by-play isn't published yet, when no play matched the player, or when two athletes in the same team and category share a `short_name`. Show `null` as "no data".
+- A game with no ESPN box score is a 404 `{"error":"box score not available yet"}`.
+
 ### 3.5 TeamComparisonStats (`/games/{gameID}/stats`)
 
 `home_team` and `away_team` (String), plus four `TeamUnitStats` objects: `home_offense`, `home_defense`, `away_offense` and `away_defense`. A defense unit holds the stats it allowed to the opposing offense.
@@ -404,3 +434,4 @@ The response is an array with one entry per quarter: `quarter` (Int, 5 = OT), `p
 | `Game` gains `home_record`, `away_record`, `linescore`, `broadcast`, `leaders`, `odds`, `home_color`, `away_color`, `period`, `clock` (all optional) | Optional fields; week lists include closing odds for final games |
 | `GET /api/games/{id}/injuries` added | New model |
 | `GET /api/games/{id}/weather` added | New model |
+| `GET /api/games/{id}/boxscore` added | New model |

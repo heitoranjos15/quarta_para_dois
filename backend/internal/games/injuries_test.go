@@ -34,7 +34,7 @@ func injuriesFromFixture(t *testing.T) fakeInjuries {
 func injuryService(t *testing.T, inj InjurySource, sumErr error) *Service {
 	t.Helper()
 	f := detailFake(t, summaryFromFixture(t, "summary_final_401873007.json"), sumErr)
-	return NewService(sampleIndex(t), f, inj, &fakeWeather{})
+	return NewService(sampleIndex(t), f, inj, &fakeWeather{}, nil)
 }
 
 func names(ps []ReportedPlayer) []string {
@@ -85,7 +85,7 @@ func TestInjuries_NoPlaysIsUnknown(t *testing.T) {
 	sum := summaryFromFixture(t, "summary_final_401873007.json")
 	sum.Plays = nil
 	f := detailFake(t, sum, nil)
-	svc := NewService(sampleIndex(t), f, injuriesFromFixture(t), &fakeWeather{})
+	svc := NewService(sampleIndex(t), f, injuriesFromFixture(t), &fakeWeather{}, nil)
 
 	got, err := svc.Injuries(context.Background(), "2026_06_DAL_GB")
 	require.NoError(t, err)

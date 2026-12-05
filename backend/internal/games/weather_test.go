@@ -78,7 +78,7 @@ func weatherIndex(t *testing.T, gameID string, edits map[string]string) fakeInde
 
 func weatherService(t *testing.T, ix fakeIndex, wx WeatherSource) *Service {
 	t.Helper()
-	svc := NewService(ix, newFake(t), fakeInjuries{}, wx)
+	svc := NewService(ix, newFake(t), fakeInjuries{}, wx, nil)
 	svc.now = func() time.Time { return weatherNow }
 	return svc
 }
@@ -122,7 +122,7 @@ func TestWeather_Dome(t *testing.T) {
 func TestWeather_FinalWithoutRoofUsesESPNIndoor(t *testing.T) {
 	wx := &fakeWeather{hours: fiveHours()}
 	ix := weatherIndex(t, "2026_06_DAL_GB", map[string]string{"roof": ""})
-	svc := NewService(ix, summaryFake{fakeESPN: newFake(t), summary: espn.Summary{Status: espn.StatusFinal, VenueIndoor: bptr(true)}}, fakeInjuries{}, wx)
+	svc := NewService(ix, summaryFake{fakeESPN: newFake(t), summary: espn.Summary{Status: espn.StatusFinal, VenueIndoor: bptr(true)}}, fakeInjuries{}, wx, nil)
 	svc.now = func() time.Time { return weatherNow }
 
 	got, err := svc.Weather(context.Background(), "2026_06_DAL_GB")
@@ -240,7 +240,7 @@ func TestWeather_InProgressNotCached(t *testing.T) {
 	for i := range f.scoreboards[[3]int{2026, 2, 6}] {
 		f.scoreboards[[3]int{2026, 2, 6}][i].Status = espn.StatusInProgress
 	}
-	svc := NewService(sampleIndex(t), f, fakeInjuries{}, wx)
+	svc := NewService(sampleIndex(t), f, fakeInjuries{}, wx, nil)
 	svc.now = func() time.Time { return weatherNow }
 
 	got, err := svc.Weather(context.Background(), "2026_06_DAL_GB")
@@ -309,7 +309,7 @@ func TestWeather_SummaryOnlyForFinalWithoutRoof(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			n := 0
 			es := countingSummary{fakeESPN: newFake(t), summary: espn.Summary{Status: espn.StatusFinal, VenueIndoor: bptr(false)}, n: &n}
-			svc := NewService(weatherIndex(t, c.gameID, c.edits), es, fakeInjuries{}, &fakeWeather{hours: fiveHours()})
+			svc := NewService(weatherIndex(t, c.gameID, c.edits), es, fakeInjuries{}, &fakeWeather{hours: fiveHours()}, nil)
 			svc.now = func() time.Time { return weatherNow }
 
 			got, err := svc.Weather(context.Background(), c.gameID)

@@ -33,13 +33,13 @@ var seasonRows = []string{
 }
 
 func calendarSvc(t *testing.T, ix fakeIndex, f *fakeESPN, now time.Time) *Service {
-	svc := NewService(ix, f, fakeInjuries{}, &fakeWeather{})
+	svc := NewService(ix, f, fakeInjuries{}, &fakeWeather{}, nil)
 	svc.now = func() time.Time { return now }
 	return svc
 }
 
 func TestCalendar_2026(t *testing.T) {
-	svc := NewService(sampleIndex(t), newFake(t), fakeInjuries{}, &fakeWeather{})
+	svc := NewService(sampleIndex(t), newFake(t), fakeInjuries{}, &fakeWeather{}, nil)
 
 	weeks, err := svc.Calendar(context.Background(), 2026)
 	require.NoError(t, err)
@@ -59,7 +59,7 @@ func TestCalendar_2026(t *testing.T) {
 
 func TestCalendar_UsesEasternDates(t *testing.T) {
 	// 20:15 ET on the 15th is already the 16th in UTC.
-	svc := NewService(csvIndex(t, "2026_06_A_B,2026,REG,6,2026-10-15,20:15,A,B,61"), newFake(t), fakeInjuries{}, &fakeWeather{})
+	svc := NewService(csvIndex(t, "2026_06_A_B,2026,REG,6,2026-10-15,20:15,A,B,61"), newFake(t), fakeInjuries{}, &fakeWeather{}, nil)
 	weeks, err := svc.Calendar(context.Background(), 2026)
 	require.NoError(t, err)
 	require.Len(t, weeks, 1)
@@ -74,7 +74,7 @@ func TestCalendar_PlayoffLabels(t *testing.T) {
 		"2026_21_E_F,2026,CON,21,2027-01-24,15:00,E,F,3",
 		"2026_22_G_H,2026,SB,22,2027-02-14,18:30,G,H,4",
 	)
-	svc := NewService(ix, newFake(t), fakeInjuries{}, &fakeWeather{})
+	svc := NewService(ix, newFake(t), fakeInjuries{}, &fakeWeather{}, nil)
 
 	weeks, err := svc.Calendar(context.Background(), 2026)
 	require.NoError(t, err)
@@ -87,7 +87,7 @@ func TestCalendar_PlayoffLabels(t *testing.T) {
 }
 
 func TestCalendar_UnknownSeasonIsEmpty(t *testing.T) {
-	svc := NewService(sampleIndex(t), newFake(t), fakeInjuries{}, &fakeWeather{})
+	svc := NewService(sampleIndex(t), newFake(t), fakeInjuries{}, &fakeWeather{}, nil)
 	weeks, err := svc.Calendar(context.Background(), 1850)
 	require.NoError(t, err)
 	assert.NotNil(t, weeks)

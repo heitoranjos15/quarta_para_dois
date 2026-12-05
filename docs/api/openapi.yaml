@@ -264,6 +264,34 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  /api/games/{gameID}/boxscore:
+    get:
+      tags: [Games]
+      summary: Get a game's box score with per-player EPA
+      description: |
+        ESPN's team stats and player tables (away team's categories first, then home), with the EPA
+        (expected points added) of each passer, rusher and receiver from nflverse play-by-play.
+        `epa` and `total_epa` are `null` until play-by-play is published, when a player can't be
+        matched by name, and for categories other than passing, rushing and receiving; they are never
+        `0` as a stand-in. `team_stats` and `players` are `[]` before kickoff. A game without an ESPN
+        box score is a 404 ("box score not available yet").
+      operationId: getGameBoxScore
+      parameters:
+        - $ref: "#/components/parameters/GameID"
+      responses:
+        "200":
+          description: Box score
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data: { $ref: "#/components/schemas/BoxScore" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
   /api/games/{gameID}/stats:
     get:
       tags: [Games]
@@ -683,6 +711,69 @@ components:
         returned: { type: boolean }
         return_quarter: { type: integer, description: "`0` when not returned.", example: 2 }
         return_clock: { type: string, description: '`""` when not returned.', example: "12:44" }
+
+    BoxScore:
+      type: object
+      required: [team_stats, players]
+      properties:
+        team_stats:
+          type: array
+          description: ESPN's order. `[]` (never null) before kickoff.
+          items: { $ref: "#/components/schemas/BoxTeamStat" }
+        players:
+          type: array
+          description: Away team's categories first, then home, each in ESPN's order. `[]` before kickoff.
+          items: { $ref: "#/components/schemas/BoxCategory" }
+
+    BoxTeamStat:
+      type: object
+      required: [name, label, home, away]
+      properties:
+        name: { type: string, description: ESPN's stat key., example: firstDowns }
+        label: { type: string, description: Display label., example: 1st Downs }
+        home: { type: string, description: ESPN's display value; not always a number., example: "20" }
+        away: { type: string, example: "24" }
+
+    BoxCategory:
+      type: object
+      required: [team, category, labels, totals, total_epa, athletes]
+      properties:
+        team: { type: string, description: Team abbreviation as in `Game.home_team`., example: DAL }
+        category:
+          type: string
+          description: "ESPN's table name, e.g. `passing`, `rushing`, `receiving`, `fumbles`, `defensive`. Other values may appear. Only `passing`, `rushing` and `receiving` have EPA."
+          example: passing
+        labels:
+          type: array
+          description: Column headers for `stats` and `totals`.
+          items: { type: string }
+          example: ["C/ATT", "YDS", "TD"]
+        totals:
+          type: array
+          description: The team row, aligned with `labels`. Display strings.
+          items: { type: string }
+        total_epa:
+          type: [number, "null"]
+          description: Sum of the EPA of the athletes that have one. `null` when none do.
+        athletes:
+          type: array
+          items: { $ref: "#/components/schemas/BoxAthlete" }
+
+    BoxAthlete:
+      type: object
+      required: [name, short_name, jersey, stats, epa]
+      properties:
+        name: { type: string, example: Dak Prescott }
+        short_name: { type: string, description: "nflverse style, first initial and last name without Jr./Sr./II/III/IV.", example: D.Prescott }
+        jersey: { type: string, description: '`""` when unknown.', example: "4" }
+        stats:
+          type: array
+          description: Display strings aligned with `BoxCategory.labels`.
+          items: { type: string }
+        epa:
+          type: [number, "null"]
+          description: "Expected points added on the player's passes, rushes or receptions. `null` when play-by-play isn't published, no play matched, or two athletes in the table share a `short_name`."
+          example: -1.8
 
     Official:
       type: object

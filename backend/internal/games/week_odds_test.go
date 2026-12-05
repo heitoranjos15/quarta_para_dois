@@ -52,7 +52,7 @@ func findGame(t *testing.T, gs []Game, id string) Game {
 }
 
 func TestWeek_GameExtras(t *testing.T) {
-	svc := NewService(sampleIndex(t), newFake(t), fakeInjuries{}, &fakeWeather{})
+	svc := NewService(sampleIndex(t), newFake(t), fakeInjuries{}, &fakeWeather{}, nil)
 
 	gs, err := svc.Week(context.Background(), 2026, 6)
 	require.NoError(t, err)
@@ -81,7 +81,7 @@ func TestWeek_InProgressClock(t *testing.T) {
 	f.scoreboards[[3]int{2026, 2, 6}] = []espn.Event{{
 		ID: "401873007", Status: espn.StatusInProgress, Period: 3, Clock: "4:12",
 	}}
-	svc := NewService(sampleIndex(t), f, fakeInjuries{}, &fakeWeather{})
+	svc := NewService(sampleIndex(t), f, fakeInjuries{}, &fakeWeather{}, nil)
 
 	gs, err := svc.Week(context.Background(), 2026, 6)
 
@@ -107,7 +107,7 @@ func TestWeek_FinalGetsClosingOdds(t *testing.T) {
 	sum := summaryFromFixture(t, "summary_final_401873007.json")
 	g := &gaugeFake{fakeESPN: newFake(t), summary: sum}
 	g.scoreboards[[3]int{2026, 2, 6}] = eventsFromFixture(t, "scoreboard_week6_final.json")
-	svc := NewService(sampleIndex(t), g, fakeInjuries{}, &fakeWeather{})
+	svc := NewService(sampleIndex(t), g, fakeInjuries{}, &fakeWeather{}, nil)
 
 	gs, err := svc.Week(context.Background(), 2026, 6)
 	require.NoError(t, err)
@@ -122,7 +122,7 @@ func TestWeek_FinalGetsClosingOdds(t *testing.T) {
 func TestWeek_ClosingOddsAtMostFourAtOnce(t *testing.T) {
 	g := &gaugeFake{fakeESPN: newFake(t), summary: summaryFromFixture(t, "summary_final_401873007.json")}
 	g.scoreboards[[3]int{2026, 2, 6}] = finalWeek(14)
-	svc := NewService(sampleIndex(t), g, fakeInjuries{}, &fakeWeather{})
+	svc := NewService(sampleIndex(t), g, fakeInjuries{}, &fakeWeather{}, nil)
 
 	gs, err := svc.Week(context.Background(), 2026, 6)
 	require.NoError(t, err)
@@ -135,7 +135,7 @@ func TestWeek_ClosingOddsAtMostFourAtOnce(t *testing.T) {
 
 func TestWeek_ClosingOddsErrorLeavesOddsNil(t *testing.T) {
 	g := &gaugeFake{fakeESPN: newFake(t), err: errors.New("espn down")}
-	svc := NewService(sampleIndex(t), g, fakeInjuries{}, &fakeWeather{})
+	svc := NewService(sampleIndex(t), g, fakeInjuries{}, &fakeWeather{}, nil)
 
 	gs, err := svc.Week(context.Background(), 2026, 6)
 
@@ -149,7 +149,7 @@ func TestWeek_ClosingOddsErrorLeavesOddsNil(t *testing.T) {
 func TestWeek_ScheduledUsesScoreboardOdds(t *testing.T) {
 	g := &gaugeFake{fakeESPN: newFake(t)}
 	g.scoreboards[[3]int{2026, 2, 7}] = eventsFromFixture(t, "scoreboard_week7_scheduled.json")
-	svc := NewService(sampleIndex(t), g, fakeInjuries{}, &fakeWeather{})
+	svc := NewService(sampleIndex(t), g, fakeInjuries{}, &fakeWeather{}, nil)
 
 	gs, err := svc.Week(context.Background(), 2026, 7)
 	require.NoError(t, err)
@@ -167,7 +167,7 @@ func TestWeek_ScheduledUsesScoreboardOdds(t *testing.T) {
 func TestGame_ScoreboardDownNoNewFields(t *testing.T) {
 	f := newFake(t)
 	f.err = errors.New("espn down")
-	svc := NewService(sampleIndex(t), f, fakeInjuries{}, &fakeWeather{})
+	svc := NewService(sampleIndex(t), f, fakeInjuries{}, &fakeWeather{}, nil)
 
 	g, err := svc.Game(context.Background(), "2026_06_DAL_GB")
 	require.NoError(t, err)
