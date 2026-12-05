@@ -110,10 +110,22 @@ Notation: `T?` means the value can be `null`. "Optional" means the key may be mi
 | `roof` | String, optional | `outdoors`, `dome`, `closed`, `open`; missing when unknown |
 | `surface` | String, optional | e.g. `grass`, `fieldturf`, `sportturf`, `matrixturf`, `a_turf`, `astroturf`, `artificial`; missing when unknown |
 | `stadium_id` | String, optional **(new)** | nflverse stadium ID, e.g. `GNB00` |
+| `home_record`, `away_record` | `Record`, optional **(new)** | `total`, `home`, `away` (Strings, e.g. `"4-2"`). Left out when ESPN has none. |
+| `linescore` | `LineScore`, optional **(new)** | `home` and `away`: `[Int]` points per period (OT as a fifth entry). Left out before kickoff. |
+| `broadcast` | String, optional **(new)** | First national broadcast, e.g. `NBC` |
+| `leaders` | `[Leader]`, optional **(new)** | Up to one per `category` (`pass`, `rush`, `rec`). Left out when ESPN has none. |
+| `odds` | `Odds`, optional **(new)** | Current line of scheduled and live games; closing line (`closed: true`, with `result`) of final games, in week lists and on game detail. Left out when ESPN has none. On `/games/{gameID}` read `GameDetail.odds`, which is always present. |
+| `home_color`, `away_color` | `TeamColor`, optional **(new)** | `primary` and `alternate`, hex without `#` |
+| `period` | Int, optional **(new)** | Current period; only while `in_progress` |
+| `clock` | String, optional **(new)** | Game clock display; only while `in_progress` |
+
+**Leader:** `category` (String, `pass` / `rush` / `rec`), `scope` (String: `season` while the game is `scheduled`, otherwise `game`), `name`, `position`, `jersey`, `team` (abbreviation), `summary` (String, e.g. `23/41, 276 YDS, 1 TD, 1 INT`). `category` and `scope` may gain values, so decode them as strings.
+
+An absent value is an absent key, never `0` or `""`.
 
 ### 3.2 GameDetail (`/games/{gameID}`) — changed
 
-`GameDetail` is every `Game` field, at the same level, plus:
+`GameDetail` is every `Game` field, at the same level, plus the fields below. The response has one `odds` key, the one below.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -156,6 +168,13 @@ Example (DAL @ GB, 2026 week 6, final, GB won 23–13; only the fields added to 
   "home_team": "GB", "away_team": "DAL",
   "home_score": 23, "away_score": 13,
   "stadium": "Lambeau Field", "roof": "outdoors", "surface": "grass", "stadium_id": "GNB00",
+  "home_record": { "total": "4-2", "home": "2-1", "away": "2-1" },
+  "away_record": { "total": "2-4", "home": "1-2", "away": "1-2" },
+  "linescore": { "home": [7, 10, 3, 3], "away": [0, 0, 7, 6] },
+  "broadcast": "NBC",
+  "leaders": [{ "category": "pass", "scope": "game", "name": "J. Love", "position": "QB", "jersey": "10", "team": "GB", "summary": "23/41, 276 YDS, 1 TD, 1 INT" }],
+  "home_color": { "primary": "204e32", "alternate": "ffb612" },
+  "away_color": { "primary": "002a5c", "alternate": "b0b7bc" },
   "officials": [{ "name": "Craig Wrolstad", "position": "Referee" }],
   "odds": {
     "provider": "DraftKings",
@@ -375,5 +394,6 @@ The response is an array with one entry per quarter: `quarter` (Int, 5 = OT), `p
 | `GET /api/games/{id}/notes` removed | Use `Game.stadium` / `roof` / `surface` / `indoor`, plus `/weather` |
 | `GET /api/games/{id}` returns `GameDetail` | Add `officials` and `odds` to the model |
 | `Game.stadium_id` added (optional) | Optional field |
+| `Game` gains `home_record`, `away_record`, `linescore`, `broadcast`, `leaders`, `odds`, `home_color`, `away_color`, `period`, `clock` (all optional) | Optional fields; week lists include closing odds for final games |
 | `GET /api/games/{id}/injuries` added | New model |
 | `GET /api/games/{id}/weather` added | New model |

@@ -448,6 +448,74 @@ components:
           type: string
           description: nflverse stadium ID. Omitted when unknown.
           example: SFO01
+        home_record: { $ref: "#/components/schemas/TeamRecord", description: "Omitted when ESPN has none." }
+        away_record: { $ref: "#/components/schemas/TeamRecord", description: "Omitted when ESPN has none." }
+        linescore:
+          allOf: [{ $ref: "#/components/schemas/LineScore" }]
+          description: Points per period. Omitted before kickoff.
+        broadcast:
+          type: string
+          description: First national broadcast (e.g. `NBC`). Omitted when none.
+          example: NBC
+        leaders:
+          type: array
+          description: Passing, rushing and receiving leaders, at most one per category. Omitted when ESPN has none.
+          items: { $ref: "#/components/schemas/Leader" }
+        odds:
+          description: |
+            Omitted when ESPN has no odds. Week lists and game detail carry the closing odds of
+            final games, and the current line of scheduled and live games. On `/api/games/{gameID}`
+            the `GameDetail.odds` key (always present, may be `null`) is the one to read.
+          oneOf:
+            - $ref: "#/components/schemas/Odds"
+            - type: "null"
+        home_color: { $ref: "#/components/schemas/TeamColor", description: "Omitted when ESPN has none." }
+        away_color: { $ref: "#/components/schemas/TeamColor", description: "Omitted when ESPN has none." }
+        period:
+          type: integer
+          description: Current period (5 = overtime). Only while `status` is `in_progress`; omitted otherwise.
+          example: 3
+        clock:
+          type: string
+          description: Game clock display. Only while `status` is `in_progress`; omitted otherwise.
+          example: "4:12"
+
+    TeamRecord:
+      type: object
+      required: [total, home, away]
+      properties:
+        total: { type: string, example: "4-2" }
+        home: { type: string, example: "2-1" }
+        away: { type: string, example: "2-1" }
+
+    LineScore:
+      type: object
+      required: [home, away]
+      properties:
+        home: { type: array, items: { type: integer }, example: [7, 10, 3, 3] }
+        away: { type: array, items: { type: integer }, example: [0, 0, 7, 6] }
+
+    Leader:
+      type: object
+      required: [category, scope, name, position, jersey, team, summary]
+      properties:
+        category: { type: string, description: "`pass`, `rush` or `rec`. May grow; decode defensively.", example: pass }
+        scope:
+          type: string
+          description: "`season` while the game is `scheduled`, otherwise `game`. May grow; decode defensively."
+          example: game
+        name: { type: string, example: J. Love }
+        position: { type: string, example: QB }
+        jersey: { type: string, example: "10" }
+        team: { type: string, description: Team abbreviation., example: GB }
+        summary: { type: string, example: "23/41, 276 YDS, 1 TD, 1 INT" }
+
+    TeamColor:
+      type: object
+      required: [primary, alternate]
+      properties:
+        primary: { type: string, description: Hex without `#`., example: 204e32 }
+        alternate: { type: string, description: Hex without `#`., example: ffb612 }
 
     GameDetail:
       description: A `Game` plus officials and odds.

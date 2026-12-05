@@ -33,6 +33,45 @@ type Game struct {
 	Roof      string `json:"roof,omitempty"`
 	Surface   string `json:"surface,omitempty"`
 	StadiumID string `json:"stadium_id,omitempty"`
+
+	HomeRecord *Record    `json:"home_record,omitempty"`
+	AwayRecord *Record    `json:"away_record,omitempty"`
+	LineScore  *LineScore `json:"linescore,omitempty"` // nil before kickoff
+	Broadcast  string     `json:"broadcast,omitempty"`
+	Leaders    []Leader   `json:"leaders,omitempty"`
+	Odds       *Odds      `json:"odds,omitempty"`
+	HomeColor  *TeamColor `json:"home_color,omitempty"`
+	AwayColor  *TeamColor `json:"away_color,omitempty"`
+	Period     int        `json:"period,omitempty"` // in_progress only
+	Clock      string     `json:"clock,omitempty"`  // in_progress only
+}
+
+type Record struct {
+	Total string `json:"total"`
+	Home  string `json:"home"`
+	Away  string `json:"away"`
+}
+
+type LineScore struct {
+	Home []int `json:"home"`
+	Away []int `json:"away"`
+}
+
+// Leader is a statistical leader: of the game once it has started, of the season before.
+type Leader struct {
+	Category string `json:"category"` // pass | rush | rec
+	Scope    string `json:"scope"`    // game | season
+	Name     string `json:"name"`
+	Position string `json:"position"`
+	Jersey   string `json:"jersey"`
+	Team     string `json:"team"`
+	Summary  string `json:"summary"`
+}
+
+// TeamColor is hex without '#'.
+type TeamColor struct {
+	Primary   string `json:"primary"`
+	Alternate string `json:"alternate"`
 }
 
 type IndexSource interface {
@@ -90,7 +129,7 @@ func (s *Service) Week(ctx context.Context, season, week int) ([]Game, error) {
 	if err != nil {
 		return nil, err
 	}
-	return toGames(ix, events, season, week), nil
+	return s.withClosingOdds(ctx, toGames(ix, events, season, week)), nil
 }
 
 // Game finds one game with a single scoreboard request for its week. A game games.csv knows
@@ -176,6 +215,12 @@ func toGames(ix *nflverse.GameIndex, events []espn.Event, season, week int) []Ga
 // toGame builds a Game from an ESPN event. When games.csv knows the event, the IDs,
 // teams, week and type come from it; otherwise ESPN's data is used as a fallback.
 func toGame(ix *nflverse.GameIndex, e espn.Event, season, week int) Game {
+	g := baseGame(ix, e, season, week)
+	addExtras(&g, e)
+	return g
+}
+
+func baseGame(ix *nflverse.GameIndex, e espn.Event, season, week int) Game {
 	g := Game{
 		ESPNID:    e.ID,
 		Season:    season,
@@ -207,6 +252,48 @@ func toGame(ix *nflverse.GameIndex, e espn.Event, season, week int) Game {
 	g.HomeTeam, g.AwayTeam = espn.NormalizeAbbr(e.HomeAbbr), espn.NormalizeAbbr(e.AwayAbbr)
 	g.GameID = fmt.Sprintf("%d_%02d_%s_%s", g.Season, g.Week, g.AwayTeam, g.HomeTeam)
 	return g
+}
+
+// addExtras copies ESPN's records, line score, broadcast, leaders, odds, colors and live clock
+// onto g (whose teams and score are already set), leaving each one absent when ESPN has nothing for it.
+func addExtras(g *Game, e espn.Event) {
+	if e.HomeRecord != (espn.Record{}) {
+		r := Record(e.HomeRecord)
+		g.HomeRecord = &r
+	}
+	if e.AwayRecord != (espn.Record{}) {
+		r := Record(e.AwayRecord)
+		g.AwayRecord = &r
+	}
+	if len(e.HomeLines) > 0 || len(e.AwayLines) > 0 {
+		g.LineScore = &LineScore{Home: e.HomeLines, Away: e.AwayLines}
+	}
+	g.Broadcast = e.Broadcast
+
+	scope := "game"
+	if e.Status == espn.StatusScheduled {
+		scope = "season"
+	}
+	for _, l := range e.Leaders {
+		g.Leaders = append(g.Leaders, Leader{
+			Category: l.Category, Scope: scope, Name: l.Name, Position: l.Position,
+			Jersey: l.Jersey, Team: l.Team, Summary: l.Summary,
+		})
+	}
+
+	if e.HomeColor != (espn.TeamColor{}) {
+		c := TeamColor(e.HomeColor)
+		g.HomeColor = &c
+	}
+	if e.AwayColor != (espn.TeamColor{}) {
+		c := TeamColor(e.AwayColor)
+		g.AwayColor = &c
+	}
+	if e.Status == espn.StatusInProgress {
+		g.Period, g.Clock = e.Period, e.Clock
+	}
+	started := e.Status != espn.StatusScheduled && e.Status != ""
+	g.Odds = buildOdds(e.Odds, *g, started)
 }
 
 // fromRef builds a Game from games.csv alone. games.csv has scores only once a game is over,

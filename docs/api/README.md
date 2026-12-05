@@ -49,7 +49,7 @@ Errors return a non-2xx status with `{ "error": "game not found" }`.
    - `/drives` `time_of_possession`: `"M:SS"` string (may be `""`).
 3. **Rates are fractions, 0–1** (`success_rate`, `red_zone_pct`, `third_down_pct`...). Multiply by 100 for display.
 4. **Nullable fields:** `home_score`, `away_score`, `epa`, `QuarterPlays.drives` (null when no drive started that quarter), `GameDetail.odds` (null when ESPN has none), `odds.result` (null until the game is final, or when the spread or total line is missing) and every `open` / `close` in an `OddsLine`.
-5. **Optional fields:** `Game.roof`, `Game.surface` and `Game.stadium_id` are left out of the JSON when unknown.
+5. **Optional fields:** `Game.roof`, `Game.surface`, `Game.stadium_id`, `home_record`, `away_record`, `linescore`, `broadcast`, `leaders`, `odds`, `home_color`, `away_color`, `period` and `clock` are left out of the JSON when unknown (never `0` or `""` as a stand-in). `linescore` is absent before kickoff, and `period` / `clock` appear only while the game is `in_progress`. `leaders[].scope` is `season` for a scheduled game and `game` otherwise, and `leaders[].category` and `scope` may gain values, so decode them as strings. Final games in a week list carry their closing `odds` (`closed: true`); scheduled games carry the current line.
 6. **Empty strings mean unknown:** `status` (`""`), `kickoff`, `espn_id`, `location`, `game_type`, player names on plays.
 7. **`/drives` quarters are a dictionary keyed by string** (`"1"`…`"4"`, `"5"` = overtime). Decode as `[String: QuarterDriveSummary]` and sort the keys numerically.
 8. **Enums should decode leniently.** Use a fallback `unknown` case for `status` and drive `result` so a new value doesn't fail the whole decode.
@@ -79,9 +79,20 @@ DAL @ GB, 2026 week 6 (final, GB 23–13):
   "indoor": false,
   "roof": "outdoors",
   "surface": "grass",
-  "stadium_id": "GNB00"
+  "stadium_id": "GNB00",
+  "home_record": { "total": "4-2", "home": "2-1", "away": "2-1" },
+  "away_record": { "total": "2-4", "home": "1-2", "away": "1-2" },
+  "linescore": { "home": [7, 10, 3, 3], "away": [0, 0, 7, 6] },
+  "broadcast": "NBC",
+  "leaders": [
+    { "category": "pass", "scope": "game", "name": "J. Love", "position": "QB", "jersey": "10", "team": "GB", "summary": "23/41, 276 YDS, 1 TD, 1 INT" }
+  ],
+  "home_color": { "primary": "204e32", "alternate": "ffb612" },
+  "away_color": { "primary": "002a5c", "alternate": "b0b7bc" }
 }
 ```
+
+The example shows one leader (a game has up to three, one each for `pass`, `rush` and `rec`) and omits `odds`, which a week list also fills in for a final game. For a game in progress, `period` (e.g. `3`) and `clock` (e.g. `"4:12"`) are added.
 
 `GET /api/games/{gameID}` returns those fields plus (same game; crew shortened to the referee):
 
