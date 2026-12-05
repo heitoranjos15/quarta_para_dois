@@ -1,6 +1,7 @@
 package aggregation
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -272,6 +273,41 @@ func TestProcessPlays_PlayDetailFields(t *testing.T) {
 	assert.Equal(t, "P.Surtain", play.Tackler)
 	assert.False(t, play.IsScoringPlay)
 	assert.Equal(t, 1, play.DriveID)
+}
+
+func TestProcessPlays_NewFields(t *testing.T) {
+	plays := withFixedDrives([]nflverse.Play{{
+		PlayID:               7,
+		GameID:               "2024_05_GB_CHI",
+		Quarter:              2,
+		Down:                 2,
+		YardsToGo:            8,
+		PlayType:             "pass",
+		Description:          "Love pass complete for 27 yards",
+		Posteam:              "GB",
+		Defteam:              "CHI",
+		Yardline100:          60,
+		YardsGained:          27,
+		GameSecondsRemaining: 3058,
+		HomeTeam:             "GB",
+		AwayTeam:             "CHI",
+	}})
+	details := ProcessPlays(plays)
+	require.Len(t, details, 1)
+	require.Len(t, details[0].Plays, 1)
+	play := details[0].Plays[0]
+
+	assert.Equal(t, 27, play.YardsGained)
+	assert.Equal(t, 3058, play.GameSecondsRemaining)
+	assert.Equal(t, "GB", play.Posteam)
+
+	raw, err := json.Marshal(play)
+	require.NoError(t, err)
+	var keys map[string]any
+	require.NoError(t, json.Unmarshal(raw, &keys))
+	assert.Equal(t, float64(27), keys["yards_gained"])
+	assert.Equal(t, float64(3058), keys["game_seconds_remaining"])
+	assert.Equal(t, "GB", keys["posteam"])
 }
 
 func TestProcessPlays_ScoringPlay(t *testing.T) {

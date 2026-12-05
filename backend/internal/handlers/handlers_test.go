@@ -354,7 +354,7 @@ func TestGamePlaysHandler_SnakeCaseKeys(t *testing.T) {
 	play := raw.Data[0]["plays"].([]any)[0].(map[string]any)
 	assert.ElementsMatch(t, []string{"play_id", "quarter", "down", "distance", "yardline", "play_type", "description",
 		"epa", "passer", "receiver", "rusher", "tackler", "is_scoring_play", "drive_id", "drive_play_count",
-		"drive_yards", "drive_result", "drive_top_ns"}, keys(play))
+		"drive_yards", "drive_result", "drive_top_ns", "yards_gained", "game_seconds_remaining", "posteam"}, keys(play))
 
 	// The test plays have no drives, so check the drive shape directly.
 	b, err := json.Marshal(aggregation.DriveSummary{})

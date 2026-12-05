@@ -337,6 +337,9 @@ The response is an array with one entry per quarter: `quarter` (Int, 5 = OT), `p
 | `play_id` | Int | Plays are sorted by this |
 | `quarter`, `down`, `distance` | Int | `down` is 0 for kickoffs, PATs and similar plays |
 | `yardline` | Int | Yards from the **opponent's** end zone: 75 = own 25, 20 = opponent 20 |
+| `yards_gained` | Int | The offense's net yards on the play |
+| `game_seconds_remaining` | Int | Seconds left in the game. Counts down from 3600 in regulation; in overtime it counts from 600 |
+| `posteam` | String | Team with the ball, nflverse abbreviation (e.g. `GB`); `""` when unknown |
 | `play_type` | String | `pass`, `run`, `punt`, `field_goal`, `kickoff`, `extra_point`, `qb_kneel`, `qb_spike`, `no_play`, or `""` |
 | `description` | String | |
 | `epa` | Double? | |

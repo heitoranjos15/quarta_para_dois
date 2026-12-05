@@ -795,13 +795,20 @@ components:
         enclosing `DriveDetail` instead).
       required: [play_id, quarter, down, distance, yardline, play_type, description, epa, passer,
                  receiver, rusher, tackler, is_scoring_play, drive_id, drive_play_count, drive_yards,
-                 drive_result, drive_top_ns]
+                 drive_result, drive_top_ns, yards_gained, game_seconds_remaining, posteam]
       properties:
         play_id: { type: integer }
         quarter: { type: integer, description: 1–4; 5 is overtime. }
         down: { type: integer, description: "1–4; 0 for plays without a down (kickoffs, PATs...)." }
         distance: { type: integer, description: Yards to go. }
         yardline: { type: integer, description: "Yards from the opponent's end zone (nflverse `yardline_100`): 75 = own 25, 20 = opponent 20." }
+        yards_gained: { type: integer, description: "The offense's net yards on the play (nflverse `yards_gained`)." }
+        game_seconds_remaining:
+          type: integer
+          description: "Seconds left in the game. Counts down from 3600 in regulation; in overtime nflverse counts from 600."
+        posteam:
+          type: string
+          description: "Team with the ball (nflverse abbreviation, e.g. `GB`). `\"\"` when unknown."
         play_type:
           type: string
           description: "nflverse `play_type`: `pass`, `run`, `punt`, `field_goal`, `kickoff`, `extra_point`, `qb_kneel`, `qb_spike`, `no_play`, or `\"\"`."
