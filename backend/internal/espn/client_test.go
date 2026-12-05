@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -253,4 +254,77 @@ func TestTeamSchedule_IgnoresOldClientCacheEntry(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int32(1), f.requests.Load())
 	assert.Equal(t, "401872929", events[0].ID)
+}
+
+func TestScoreboard_FinalEventExtras(t *testing.T) {
+	f := newFakeESPN(t, fixture(t, "scoreboard_week6_final.json"))
+	events, err := f.client(t).Scoreboard(context.Background(), 2026, 2, 6)
+	require.NoError(t, err)
+
+	gb := findEvent(t, events, "401873007")
+	assert.Equal(t, Record{"4-2", "2-1", "2-1"}, gb.HomeRecord)
+	assert.Equal(t, Record{"2-4", "1-2", "1-2"}, gb.AwayRecord)
+	assert.Equal(t, []int{7, 10, 3, 3}, gb.HomeLines)
+	assert.Equal(t, []int{0, 0, 7, 6}, gb.AwayLines)
+	assert.Equal(t, "NBC", gb.Broadcast)
+	require.Len(t, gb.Leaders, 3)
+	assert.Equal(t, Leader{"pass", "J. Love", "QB", "10", "GB", "23/41, 276 YDS, 1 TD, 1 INT"}, gb.Leaders[0])
+	assert.Equal(t, "M. Golden", gb.Leaders[2].Name)
+	assert.Nil(t, gb.Odds, "ESPN drops odds once a game is final")
+	assert.Equal(t, "204e32", gb.HomeColor.Primary)
+}
+
+func TestScoreboard_ScheduledEventExtras(t *testing.T) {
+	f := newFakeESPN(t, fixture(t, "scoreboard_week7_scheduled.json"))
+	events, err := f.client(t).Scoreboard(context.Background(), 2026, 2, 7)
+	require.NoError(t, err)
+
+	e := findEvent(t, events, "401873010")
+	require.NotEmpty(t, e.Leaders)
+	assert.Equal(t, "D. Maye", e.Leaders[0].Name)
+	assert.Equal(t, "NE", e.Leaders[0].Team)
+	require.NotNil(t, e.Odds)
+	assert.Equal(t, "DraftKings", e.Odds.Provider)
+	f64 := func(v float64) *float64 { return &v }
+	assert.Equal(t, Line{f64(-1.5), f64(-3)}, e.Odds.SpreadHome)
+	assert.Equal(t, Line{f64(47.5), f64(50.5)}, e.Odds.Total)
+	assert.Equal(t, Line{f64(-120), f64(-155)}, e.Odds.MoneylineHome)
+	assert.Equal(t, Line{f64(100), f64(130)}, e.Odds.MoneylineAway)
+	assert.Nil(t, e.HomeLines)
+	assert.Equal(t, 0, e.Period)
+	assert.Equal(t, "", e.Clock)
+}
+
+func TestScoreboard_InProgressClock(t *testing.T) {
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal(withLiveGame(t, fixture(t, "scoreboard_week6_final.json")), &doc))
+	ev := doc["events"].([]any)[0].(map[string]any)
+	for _, st := range []map[string]any{
+		ev["status"].(map[string]any),
+		ev["competitions"].([]any)[0].(map[string]any)["status"].(map[string]any),
+	} {
+		st["period"], st["displayClock"] = 3, "7:42"
+	}
+	body, err := json.Marshal(doc)
+	require.NoError(t, err)
+
+	events, err := newFakeESPN(t, body).client(t).Scoreboard(context.Background(), 2026, 2, 6)
+	require.NoError(t, err)
+	assert.Equal(t, StatusInProgress, events[0].Status)
+	assert.Equal(t, 3, events[0].Period)
+	assert.Equal(t, "7:42", events[0].Clock)
+}
+
+func TestCacheKeysUseV3(t *testing.T) {
+	f := newFakeESPN(t, fixture(t, "scoreboard_week6_final.json"))
+	mr := miniredis.RunT(t)
+	c := NewClient(cache.NewRedis(mr.Addr(), "", false), Options{BaseURL: f.srv.URL})
+	_, err := c.Scoreboard(context.Background(), 2026, 2, 6)
+	require.NoError(t, err)
+
+	keys := mr.Keys()
+	require.NotEmpty(t, keys)
+	for _, k := range keys {
+		assert.True(t, strings.HasPrefix(k, "espn:v3:"), k)
+	}
 }

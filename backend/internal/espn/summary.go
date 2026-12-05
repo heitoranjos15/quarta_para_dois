@@ -130,25 +130,38 @@ type rawSummary struct {
 			Indoor *bool `json:"indoor"`
 		} `json:"venue"`
 	} `json:"gameInfo"`
-	Pickcenter []struct {
-		Provider struct {
-			Name string `json:"name"`
-		} `json:"provider"`
-		PointSpread struct {
-			Home rawOpenClose `json:"home"`
-		} `json:"pointSpread"`
-		Total struct {
-			Over rawOpenClose `json:"over"`
-		} `json:"total"`
-		Moneyline struct {
-			Home rawOpenClose `json:"home"`
-			Away rawOpenClose `json:"away"`
-		} `json:"moneyline"`
-	} `json:"pickcenter"`
-	Drives struct {
+	Pickcenter []rawOdds `json:"pickcenter"`
+	Drives     struct {
 		Previous []rawDrive `json:"previous"`
 		Current  *rawDrive  `json:"current"`
 	} `json:"drives"`
+}
+
+// rawOdds is one betting-line entry; the scoreboard's odds and the summary's pickcenter share it.
+type rawOdds struct {
+	Provider struct {
+		Name string `json:"name"`
+	} `json:"provider"`
+	PointSpread struct {
+		Home rawOpenClose `json:"home"`
+	} `json:"pointSpread"`
+	Total struct {
+		Over rawOpenClose `json:"over"`
+	} `json:"total"`
+	Moneyline struct {
+		Home rawOpenClose `json:"home"`
+		Away rawOpenClose `json:"away"`
+	} `json:"moneyline"`
+}
+
+func (o rawOdds) toOdds() *Odds {
+	return &Odds{
+		Provider:      o.Provider.Name,
+		SpreadHome:    o.PointSpread.Home.line(func(x rawPrice) string { return x.Line }),
+		Total:         o.Total.Over.line(func(x rawPrice) string { return x.Line }),
+		MoneylineHome: o.Moneyline.Home.line(func(x rawPrice) string { return x.Odds }),
+		MoneylineAway: o.Moneyline.Away.line(func(x rawPrice) string { return x.Odds }),
+	}
 }
 
 type rawOpenClose struct {
@@ -198,14 +211,7 @@ func (r rawSummary) toSummary() Summary {
 	})
 
 	if len(r.Pickcenter) > 0 {
-		p := r.Pickcenter[0]
-		s.Odds = &Odds{
-			Provider:      p.Provider.Name,
-			SpreadHome:    p.PointSpread.Home.line(func(x rawPrice) string { return x.Line }),
-			Total:         p.Total.Over.line(func(x rawPrice) string { return x.Line }),
-			MoneylineHome: p.Moneyline.Home.line(func(x rawPrice) string { return x.Odds }),
-			MoneylineAway: p.Moneyline.Away.line(func(x rawPrice) string { return x.Odds }),
-		}
+		s.Odds = r.Pickcenter[0].toOdds()
 	}
 
 	drives := r.Drives.Previous

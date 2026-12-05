@@ -23,7 +23,7 @@ const (
 	recheckTTL  = time.Minute // a game past kickoff that ESPN still lists as scheduled
 
 	// Bump when the cached value's shape changes, so values from older builds are ignored.
-	cacheVersion = "v2"
+	cacheVersion = "v3"
 )
 
 type Status string
@@ -33,6 +33,19 @@ const (
 	StatusInProgress Status = "in_progress"
 	StatusFinal      Status = "final"
 )
+
+// Record is a team's record as ESPN prints it ("4-2"); "" when absent.
+type Record struct{ Total, Home, Away string }
+
+// TeamColor holds ESPN's team colors as hex without '#'.
+type TeamColor struct{ Primary, Alternate string }
+
+// Leader is a team-agnostic statistical leader of a game.
+type Leader struct {
+	Category                     string // "pass" | "rush" | "rec"
+	Name, Position, Jersey, Team string // Team is the nflverse abbreviation
+	Summary                      string // ESPN displayValue, e.g. "23/41, 276 YDS, 1 TD, 1 INT"
+}
 
 type Event struct {
 	ID                 string
@@ -44,6 +57,17 @@ type Event struct {
 	AwayScore          *int
 	Venue, City, State string
 	Indoor             bool
+	HomeRecord         Record
+	AwayRecord         Record
+	HomeLines          []int // per-period points; nil when not started
+	AwayLines          []int
+	Broadcast          string   // first national broadcast, "" if none
+	Leaders            []Leader // at most one per category: pass, rush, rec
+	Odds               *Odds    // nil when ESPN lists none
+	HomeColor          TeamColor
+	AwayColor          TeamColor
+	Period             int    // 0 before kickoff
+	Clock              string // display clock; "" unless in progress
 }
 
 type Options struct {
@@ -204,14 +228,47 @@ type rawEvent struct {
 			HomeAway string          `json:"homeAway"`
 			Score    json.RawMessage `json:"score"`
 			Team     struct {
-				Abbreviation string `json:"abbreviation"`
+				ID             string `json:"id"`
+				Abbreviation   string `json:"abbreviation"`
+				Color          string `json:"color"`
+				AlternateColor string `json:"alternateColor"`
 			} `json:"team"`
+			Records []struct {
+				Type    string `json:"type"`
+				Summary string `json:"summary"`
+			} `json:"records"`
+			Linescores []struct {
+				Value float64 `json:"value"`
+			} `json:"linescores"`
 		} `json:"competitors"`
+		Broadcasts []struct {
+			Market json.RawMessage `json:"market"` // a string on the scoreboard, an object on team schedules
+			Names  []string        `json:"names"`
+		} `json:"broadcasts"`
+		Leaders []struct {
+			Name    string `json:"name"`
+			Leaders []struct {
+				DisplayValue string `json:"displayValue"`
+				Athlete      struct {
+					ShortName string `json:"shortName"`
+					Jersey    string `json:"jersey"`
+					Position  struct {
+						Abbreviation string `json:"abbreviation"`
+					} `json:"position"`
+				} `json:"athlete"`
+				Team struct {
+					ID string `json:"id"`
+				} `json:"team"`
+			} `json:"leaders"`
+		} `json:"leaders"`
+		Odds []rawOdds `json:"odds"`
 	} `json:"competitions"`
 }
 
 type rawStatus struct {
-	Type struct {
+	Period       int    `json:"period"`
+	DisplayClock string `json:"displayClock"`
+	Type         struct {
 		State     string `json:"state"`
 		Completed bool   `json:"completed"`
 	} `json:"type"`
@@ -257,19 +314,86 @@ func (re rawEvent) toEvent() (Event, bool) {
 	}
 	e.Kickoff = parseESPNDate(re.Date)
 
+	e.Period = status.Period
+	if e.Status == StatusInProgress {
+		e.Clock = status.DisplayClock
+	}
+
+	teamAbbr := map[string]string{} // ESPN team id -> nflverse abbreviation
 	for _, cp := range comp.Competitors {
 		var score *int
 		if e.Status != StatusScheduled {
 			score = parseScore(cp.Score)
 		}
+		var rec Record
+		for _, r := range cp.Records {
+			switch r.Type {
+			case "total":
+				rec.Total = r.Summary
+			case "home":
+				rec.Home = r.Summary
+			case "road":
+				rec.Away = r.Summary
+			}
+		}
+		var lines []int
+		for _, ls := range cp.Linescores {
+			lines = append(lines, int(ls.Value))
+		}
+		color := TeamColor{Primary: cp.Team.Color, Alternate: cp.Team.AlternateColor}
+		teamAbbr[cp.Team.ID] = NormalizeAbbr(cp.Team.Abbreviation)
 		switch cp.HomeAway {
 		case "home":
 			e.HomeAbbr, e.HomeScore = cp.Team.Abbreviation, score
+			e.HomeRecord, e.HomeLines, e.HomeColor = rec, lines, color
 		case "away":
 			e.AwayAbbr, e.AwayScore = cp.Team.Abbreviation, score
+			e.AwayRecord, e.AwayLines, e.AwayColor = rec, lines, color
 		}
 	}
+
+	for _, b := range comp.Broadcasts {
+		if string(b.Market) == `"national"` && len(b.Names) > 0 {
+			e.Broadcast = b.Names[0]
+			break
+		}
+	}
+
+	categories := map[string]string{"passingYards": "pass", "rushingYards": "rush", "receivingYards": "rec"}
+	for _, want := range []string{"pass", "rush", "rec"} {
+		for _, l := range comp.Leaders {
+			if categories[l.Name] != want || len(l.Leaders) == 0 {
+				continue
+			}
+			top := l.Leaders[0]
+			e.Leaders = append(e.Leaders, Leader{
+				Category: want,
+				Name:     top.Athlete.ShortName,
+				Position: top.Athlete.Position.Abbreviation,
+				Jersey:   top.Athlete.Jersey,
+				Team:     teamAbbr[top.Team.ID],
+				Summary:  top.DisplayValue,
+			})
+			break
+		}
+	}
+
+	if len(comp.Odds) > 0 {
+		e.Odds = comp.Odds[0].toOdds()
+	}
 	return e, true
+}
+
+// NormalizeAbbr converts an ESPN team abbreviation to nflverse's.
+func NormalizeAbbr(abbr string) string {
+	switch a := strings.ToUpper(abbr); a {
+	case "WSH":
+		return "WAS"
+	case "LAR":
+		return "LA"
+	default:
+		return a
+	}
 }
 
 // parseScore accepts both shapes ESPN uses: "23" (scoreboard) and {"value":23.0} (team schedule).

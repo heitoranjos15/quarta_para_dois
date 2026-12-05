@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
 	"quarta-para-dois/backend/internal/espn"
@@ -205,7 +204,7 @@ func toGame(ix *nflverse.GameIndex, e espn.Event, season, week int) Game {
 	if e.Week > 0 {
 		g.Week = e.Week
 	}
-	g.HomeTeam, g.AwayTeam = normalizeAbbr(e.HomeAbbr), normalizeAbbr(e.AwayAbbr)
+	g.HomeTeam, g.AwayTeam = espn.NormalizeAbbr(e.HomeAbbr), espn.NormalizeAbbr(e.AwayAbbr)
 	g.GameID = fmt.Sprintf("%d_%02d_%s_%s", g.Season, g.Week, g.AwayTeam, g.HomeTeam)
 	return g
 }
@@ -239,18 +238,6 @@ func fromRef(ref nflverse.GameRef, now time.Time) Game {
 		g.Status = string(espn.StatusScheduled)
 	}
 	return g
-}
-
-// normalizeAbbr converts ESPN team abbreviations to nflverse's.
-func normalizeAbbr(abbr string) string {
-	switch a := strings.ToUpper(abbr); a {
-	case "WSH":
-		return "WAS"
-	case "LAR":
-		return "LA"
-	default:
-		return a
-	}
 }
 
 func location(city, state string) string {
