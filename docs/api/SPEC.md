@@ -365,7 +365,7 @@ The response is an array with one entry per quarter: `quarter` (Int, 5 = OT), `p
   - `result` (`DriveResult`).
   - `end_play_description`, `end_play_type` (String).
   - `plays` (`[PlayDetail]`).
-  - Inside `/drives`, each play's `drive_*` fields are zero or empty. Read those values from the `DriveDetail` instead.
+  - Inside `/drives`, each play's `drive_*` fields are zero or empty. Read those values from the `DriveDetail` instead. `yards_gained`, `game_seconds_remaining` and `posteam` are filled there too.
 
 ### 3.8 DriveResult
 

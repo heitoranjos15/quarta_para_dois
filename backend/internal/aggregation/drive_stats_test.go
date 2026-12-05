@@ -555,3 +555,13 @@ func TestComputeDrives_EndOfRegulationIsEndOfGame(t *testing.T) {
 
 	assert.Equal(t, "END_OF_GAME", drive.Result)
 }
+
+func TestComputeDrives_PlayDetailNewFields(t *testing.T) {
+	plays := loadDriveTestPlays()
+	quarters := ComputeDrives(plays, "LAC", "DEN")
+
+	play := quarters[1].Drives[0].Plays[0]
+	assert.Equal(t, 15, play.YardsGained)
+	assert.Equal(t, 3600, play.GameSecondsRemaining)
+	assert.Equal(t, "LAC", play.Posteam)
+}

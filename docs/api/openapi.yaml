@@ -792,7 +792,8 @@ components:
       description: |
         Used by `/plays` (all fields filled) and inside `/drives` (where `drive_play_count`,
         `drive_yards`, `drive_result` and `drive_top_ns` are always zero/empty; use the
-        enclosing `DriveDetail` instead).
+        enclosing `DriveDetail` instead). `yards_gained`, `game_seconds_remaining` and `posteam`
+        are filled in both places.
       required: [play_id, quarter, down, distance, yardline, play_type, description, epa, passer,
                  receiver, rusher, tackler, is_scoring_play, drive_id, drive_play_count, drive_yards,
                  drive_result, drive_top_ns, yards_gained, game_seconds_remaining, posteam]
