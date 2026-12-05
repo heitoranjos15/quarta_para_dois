@@ -1,11 +1,12 @@
+import { useState } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { useGame, useBoxScore } from '../hooks/useGames';
-import { useDrives } from '../hooks/useDrives';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { Tabs, TabPanel } from '../components/ui/Tabs';
 import { GameHeader } from '../components/game/GameHeader';
 import { SummaryTab } from '../components/game/SummaryTab';
-import { DriveList } from '../components/pbp/DriveList';
+import { PlayByPlayTab } from '../components/pbp/PlayByPlayTab';
+import type { DriveSelection } from '../components/pbp/DriveItem';
 import { NotesTab } from '../components/notes';
 import { BoxScoreTab } from '../components/boxscore/BoxScoreTab';
 import { isNotFound } from '../utils/http';
@@ -32,6 +33,14 @@ export function GamePage() {
   const [searchParams] = useSearchParams();
   const requested = searchParams.get('tab');
   const initialTab = TABS.some((t) => t.id === requested) ? (requested as string) : 'summary';
+  const [tab, setTab] = useState(initialTab);
+  const [selection, setSelection] = useState<DriveSelection | null>(null);
+
+  /** Opens a drive in Play-by-Play, from Big Plays or from elsewhere on the page (Notes). */
+  const onSelectDrive = (driveId: number) => {
+    setTab('pbp');
+    setSelection({ driveId });
+  };
 
   if (gameLoading) {
     return <div className="p-8 text-center text-[var(--text-secondary)]">Loading game data...</div>;
@@ -64,7 +73,8 @@ export function GamePage() {
           <GameHeader game={game} />
           <Tabs
             tabs={TABS}
-            defaultTab={initialTab}
+            active={tab}
+            onChange={setTab}
           >
             <TabPanel id="summary">
               <SummaryTab game={game} />
@@ -73,7 +83,7 @@ export function GamePage() {
               <BoxScorePanel game={game} />
             </TabPanel>
             <TabPanel id="pbp">
-              <DriveByPlayWrapper gameId={gameId} homeTeam={game.home_team} awayTeam={game.away_team} />
+              <PlayByPlayTab game={game} selection={selection} onSelectDrive={onSelectDrive} />
             </TabPanel>
             <TabPanel id="teamstats">
               <TeamStatsPanel game={game} />
@@ -113,18 +123,4 @@ function TeamStatsPanel({ game }: { game: Game }) {
       efficiencyFailed={efficiencyFailed}
     />
   );
-}
-
-function DriveByPlayWrapper({ gameId, homeTeam, awayTeam }: { gameId: string; homeTeam: string; awayTeam: string }) {
-  const { data: drives, isLoading } = useDrives(gameId);
-
-  if (isLoading) {
-    return <div className="card p-8 text-center text-[var(--text-secondary)]">Loading drives...</div>;
-  }
-
-  if (!drives) {
-    return <div className="card p-8 text-center text-[var(--text-secondary)]">No drive data available</div>;
-  }
-
-  return <DriveList data={drives} homeTeam={homeTeam} awayTeam={awayTeam} />;
 }

@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GamePage } from './GamePage';
-import type { Game } from '../api/types';
+import type { DriveDetail, DriveSummaryResponse, Game, PlayDetail } from '../api/types';
 
 const GAME = {
   game_id: 'g1',
@@ -16,11 +16,25 @@ const GAME = {
   away_score: 13,
 } as Game;
 
+// One GB touchdown drive with a 37-yard pass (Q1 7:47), after a DAL punt.
+const GOLDEN = {
+  play_id: 2, quarter: 1, drive_id: 2, posteam: 'GB', play_type: 'pass', yardline: 46, yards_gained: 37,
+  game_seconds_remaining: 3167, passer: 'J.Love', receiver: 'M.Golden', rusher: '', description: 'Love to Golden for 37', epa: 2.1,
+} as PlayDetail;
+const PUNT = { play_id: 1, quarter: 1, drive_id: 1, posteam: 'DAL', play_type: 'punt', yardline: 60, yards_gained: 0, game_seconds_remaining: 3400, description: 'DAL punts', epa: 0 } as PlayDetail;
+const driveOf = (drive_id: number, team: string, result: string, points: number, plays: PlayDetail[]) =>
+  ({ drive_id, team, result, points, plays, plays_count: plays.length, yards: 0, time_of_possession: '1:00', end_play_description: '' }) as unknown as DriveDetail;
+const DRIVES: DriveSummaryResponse = {
+  quarters: { 1: { drives: [driveOf(1, 'DAL', 'PUNT', 0, [PUNT]), driveOf(2, 'GB', 'TOUCHDOWN', 7, [GOLDEN])], total: undefined as never } },
+};
+
 vi.mock('../hooks/useGames', () => ({
   useGame: () => ({ data: GAME, isLoading: false }),
   useBoxScore: () => ({ data: undefined, isLoading: false }),
+  useGameInjuries: () => ({ data: undefined, isLoading: false }),
 }));
-vi.mock('../hooks/useDrives', () => ({ useDrives: () => ({ data: undefined, isLoading: false }) }));
+vi.mock('../hooks/useDrives', () => ({ useDrives: () => ({ data: DRIVES, isLoading: false }) }));
+vi.mock('../hooks/usePlays', () => ({ usePlays: () => ({ data: [PUNT, GOLDEN], isLoading: false, error: null }) }));
 vi.mock('../components/notes', () => ({ NotesTab: () => <div>notes content</div> }));
 vi.mock('../components/ui/ThemeToggle', () => ({ ThemeToggle: () => null }));
 
@@ -46,5 +60,21 @@ describe('GamePage ?tab=', () => {
     open('');
     expect(screen.getByText('Team stats available after the game')).toBeTruthy();
     expect(screen.queryByText('notes content')).toBeNull();
+  });
+});
+
+describe('GamePage Play-by-Play', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it('opens the drive of a big play clicked on the chart', () => {
+    open('?tab=pbp');
+    fireEvent.click(screen.getByRole('button', { name: 'Big Plays' }));
+    fireEvent.click(screen.getByRole('button', { name: /M\.Golden, 37-yard pass/ }));
+
+    expect(screen.getByRole('button', { name: 'Drives' })).toHaveAttribute('aria-pressed', 'true');
+    expect(document.getElementById('drive-2')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByText('Love to Golden for 37')).toBeInTheDocument();
   });
 });
