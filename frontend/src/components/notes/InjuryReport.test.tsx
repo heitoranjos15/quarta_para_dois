@@ -1,13 +1,21 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import type { InjuryReport as Report } from '../../api/types';
+import type { InGameInjuries, InjuryReport as Report, ReportedPlayer } from '../../api/types';
 import { InjuryReport } from './InjuryReport';
 
 const empty: Report = { status: 'available', home: [], away: [] };
 
-function renderReport(report: Report) {
-  return render(<InjuryReport report={report} homeTeam="GB" awayTeam="DAL" />);
+function renderReport(report: Report, inGame: InGameInjuries | null = null) {
+  return render(<InjuryReport report={report} inGame={inGame} homeTeam="GB" awayTeam="DAL" />);
 }
+
+const player = (name: string, report_status: string, practice_status = ''): ReportedPlayer => ({
+  name,
+  position: 'LB',
+  injury: 'Hip',
+  report_status,
+  practice_status,
+});
 
 describe('InjuryReport', () => {
   it('says not available, not "not published", when the source failed', () => {
@@ -38,8 +46,54 @@ describe('InjuryReport', () => {
     expect(screen.getByText('Cobie Durant')).toBeInTheDocument();
     expect(screen.getByText('Out')).toBeInTheDocument();
     expect(screen.queryByText('Did not participate')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 practice-only players' }));
     expect(screen.getByText('Limited')).toBeInTheDocument();
     expect(screen.getByText('GB')).toBeInTheDocument();
     expect(screen.getByText('DAL')).toBeInTheDocument();
+  });
+
+  describe('with a full report', () => {
+    const gb = [
+      ...['A', 'B', 'C', 'D'].map((n) => player(`Out ${n}`, 'Out', 'Did not participate')),
+      player('Doubt One', 'Doubtful', 'Limited'),
+      player('Saivion Cisse', 'Questionable', 'Limited'),
+      ...['B', 'C', 'D', 'E'].map((n) => player(`Quest ${n}`, 'Questionable', 'Limited')),
+      ...['P', 'Q', 'R', 'S'].map((n) => player(`Practice ${n}`, '', 'Limited')),
+    ];
+    const report: Report = { status: 'available', home: gb, away: [] };
+    const inGame: InGameInjuries = {
+      home: [{ player: 'S.Cisse', quarter: 4, clock: '8:09', returned: false, return_quarter: 0, return_clock: '' }],
+      away: [],
+    };
+
+    it('summarizes the counts, leaving zero counts out', () => {
+      renderReport(report);
+
+      expect(screen.getByText('4 out · 1 doubtful · 5 questionable · 4 practice only')).toBeInTheDocument();
+      expect(screen.queryByText(/0 /)).not.toBeInTheDocument();
+    });
+
+    it('marks each status with a shape and the word', () => {
+      renderReport(report);
+
+      expect(screen.getAllByText('Out')).toHaveLength(4);
+      expect(screen.getAllByText('●').length).toBeGreaterThan(0);
+      expect(screen.getByText('◕')).toBeInTheDocument();
+      expect(screen.getAllByText('◑')).toHaveLength(5);
+    });
+
+    it('flags a player who was also hurt in the game', () => {
+      renderReport(report, inGame);
+
+      expect(screen.getByText(/hurt in game, Q4 8:09/)).toBeInTheDocument();
+    });
+
+    it('collapses practice-only players until asked', () => {
+      renderReport(report);
+
+      expect(screen.queryByText('Practice P')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Show 4 practice-only players' }));
+      expect(screen.getByText('Practice P')).toBeInTheDocument();
+    });
   });
 });

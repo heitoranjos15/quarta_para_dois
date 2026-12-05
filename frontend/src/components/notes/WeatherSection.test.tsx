@@ -75,4 +75,56 @@ describe('WeatherSection', () => {
     expect(screen.queryByText(/0%/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Clear/)).not.toBeInTheDocument();
   });
+
+  it('shows no snow column when no hour has snowfall', () => {
+    render(
+      <WeatherSection
+        weather={{
+          ...base,
+          summary: 'Clear',
+          hours: [
+            { time: '2026-12-20T18:00:00Z', condition: 'clear', temperature_f: 40, precipitation_in: 0, snowfall_in: 0, wind_mph: 5, gusts_mph: 9 },
+            { time: '2026-12-20T19:00:00Z', condition: 'clear', temperature_f: 38, precipitation_in: 0, snowfall_in: 0, wind_mph: 5, gusts_mph: 9 },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.queryByText(/in snow/)).not.toBeInTheDocument();
+  });
+
+  it('shows the snow column on every hour when any hour has snowfall', () => {
+    render(
+      <WeatherSection
+        weather={{
+          ...base,
+          summary: 'Snow',
+          hours: [
+            { time: '2026-12-20T18:00:00Z', condition: 'snow', temperature_f: 30, precipitation_in: 0.1, snowfall_in: 1.5, wind_mph: 5, gusts_mph: 9 },
+            { time: '2026-12-20T19:00:00Z', condition: 'clear', temperature_f: 29, precipitation_in: 0, snowfall_in: 0, wind_mph: 5, gusts_mph: 9 },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getAllByText(/in snow/)).toHaveLength(2);
+  });
+
+  it('draws the temperature line with first and last labels', () => {
+    render(
+      <WeatherSection
+        weather={{
+          ...base,
+          summary: 'Clear',
+          hours: [
+            { time: '2026-12-20T18:00:00Z', condition: 'clear', temperature_f: 56, precipitation_in: 0, snowfall_in: 0, wind_mph: 5, gusts_mph: 9 },
+            { time: '2026-12-20T19:00:00Z', condition: 'clear', temperature_f: 49, precipitation_in: 0, snowfall_in: 0, wind_mph: 5, gusts_mph: 9 },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('56°')).toBeInTheDocument();
+    expect(screen.getByText('49°')).toBeInTheDocument();
+  });
 });

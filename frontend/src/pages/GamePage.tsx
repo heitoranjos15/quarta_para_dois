@@ -89,7 +89,7 @@ export function GamePage() {
               <TeamStatsPanel game={game} />
             </TabPanel>
             <TabPanel id="notes">
-              <NotesTab game={game} />
+              <NotesTab game={game} onSelectDrive={onSelectDrive} />
             </TabPanel>
           </Tabs>
         </div>

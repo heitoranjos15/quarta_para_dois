@@ -1,0 +1,73 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import type { GameDetail, GameWeather } from '../../api/types';
+import { NotesStrip } from './NotesStrip';
+
+const game: GameDetail = {
+  game_id: '2026_15_DAL_GB',
+  espn_id: '1',
+  season: 2026,
+  week: 15,
+  game_type: 'REG',
+  kickoff: '2026-12-13T18:00:00Z',
+  status: 'final',
+  home_team: 'GB',
+  away_team: 'DAL',
+  home_score: 23,
+  away_score: 13,
+  stadium: 'Lambeau Field',
+  location: 'Home',
+  indoor: false,
+  roof: 'outdoors',
+  surface: 'grass',
+  officials: [{ name: 'Craig Wrolstad', position: 'Referee' }],
+  odds: {
+    provider: 'x',
+    closed: true,
+    spread: { open: -3, close: 1.5 },
+    total: { open: 51.5, close: 54.5 },
+    moneyline_home: { open: -166, close: 102 },
+    moneyline_away: { open: 140, close: -122 },
+    result: null,
+  },
+};
+const weather: GameWeather = { status: 'available', source: 'observed', roof_pending: false, summary: 'Clear 56°F → 49°F', hours: [] };
+
+const renderStrip = (g: GameDetail = game, w: GameWeather | null = weather, loading = false) =>
+  render(<NotesStrip game={g} weather={w} weatherLoading={loading} />);
+
+describe('NotesStrip', () => {
+  it('summarizes weather, venue, referee and line', () => {
+    renderStrip();
+
+    expect(screen.getByText('Clear 56°F → 49°F')).toBeInTheDocument();
+    expect(screen.getByText('Observed')).toBeInTheDocument();
+    expect(screen.getByText('Lambeau Field')).toBeInTheDocument();
+    expect(screen.getByText('Outdoors')).toBeInTheDocument();
+    expect(screen.getByText('Craig Wrolstad')).toBeInTheDocument();
+    expect(screen.getByText('GB +1.5')).toBeInTheDocument();
+  });
+
+  it('labels a forecast', () => {
+    renderStrip(game, { ...weather, source: 'forecast' });
+
+    expect(screen.getByText('Forecast')).toBeInTheDocument();
+  });
+
+  it('keeps the missing-data copy', () => {
+    renderStrip({ ...game, officials: [], odds: null, stadium: '' }, { ...weather, status: 'not_yet' });
+
+    expect(screen.getByText('Forecast not available yet')).toBeInTheDocument();
+    expect(screen.getByText('Not announced yet')).toBeInTheDocument();
+    expect(screen.getAllByText('Not available').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('says Not available for weather that failed to load, and Indoors for a dome', () => {
+    const { unmount } = renderStrip(game, null);
+    expect(screen.getAllByText('Not available')).toHaveLength(1);
+    unmount();
+
+    renderStrip({ ...game, roof: 'dome' }, { ...weather, status: 'indoors' });
+    expect(screen.getAllByText('Indoors').length).toBeGreaterThanOrEqual(1);
+  });
+});

@@ -1,5 +1,6 @@
 import type { GameWeather } from '../../api/types';
 import { Muted, Section } from './Section';
+import { TemperatureLine } from './TemperatureLine';
 
 const SOURCE_TAG: Record<string, string> = { forecast: 'Forecast', observed: 'Observed' };
 
@@ -18,12 +19,14 @@ export function WeatherSection({ weather }: { weather: GameWeather }) {
     body = <Muted>Not available</Muted>;
   } else {
     const tag = SOURCE_TAG[weather.source];
+    const anySnow = weather.hours.some((h) => h.snowfall_in > 0);
     body = (
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           {weather.summary && <p className="font-medium">{weather.summary}</p>}
           {tag && <span className="text-xs px-2 py-0.5 rounded border border-[var(--border-color)]">{tag}</span>}
         </div>
+        <TemperatureLine hours={weather.hours} />
         {weather.hours.length > 0 && (
           <ul className="space-y-1 text-sm">
             {weather.hours.map((h) => (
@@ -33,7 +36,7 @@ export function WeatherSection({ weather }: { weather: GameWeather }) {
                 <span>{`${Math.round(h.temperature_f)}°F`}</span>
                 <span>{`${Math.round(h.wind_mph)} mph, gusts ${Math.round(h.gusts_mph)} mph`}</span>
                 <span>{`${h.precipitation_in.toFixed(2)} in`}</span>
-                {h.snowfall_in > 0 && <span>{`${h.snowfall_in.toFixed(1)} in snow`}</span>}
+                {anySnow && <span>{`${h.snowfall_in.toFixed(1)} in snow`}</span>}
               </li>
             ))}
           </ul>
