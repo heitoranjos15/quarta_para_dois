@@ -5,7 +5,6 @@ import { useDrives } from '../hooks/useDrives';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { TeamLogo } from '../components/ui/TeamLogo';
 import { Tabs, TabPanel } from '../components/ui/Tabs';
-import { TeamComparisonCharts } from '../components/stats/TeamComparisonCharts';
 import { StatRow } from '../components/stats/StatRow';
 import { DriveList } from '../components/pbp/DriveList';
 import { NotesTab } from '../components/notes';
@@ -112,7 +111,7 @@ function GameHeader({ game }: { game: Game }) {
 function GameStats({ stats, homeTeam, awayTeam }: { stats: TeamComparisonStats; homeTeam: string; awayTeam: string }) {
   return (
     <div className="space-y-6">
-      <TeamComparisonCharts stats={stats} homeTeam={homeTeam} awayTeam={awayTeam} />
+      <div data-testid="team-comparison-placeholder" />
 
       <div className="grid gap-6 md:grid-cols-2">
         <StatSection

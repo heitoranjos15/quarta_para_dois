@@ -22,6 +22,9 @@ const play: PlayDetail = {
   drive_yards: 50,
   drive_result: 'TOUCHDOWN',
   drive_top: '2:35',
+  yards_gained: 15,
+  game_seconds_remaining: 3500,
+  posteam: 'GB',
 };
 
 describe('PlayRow', () => {

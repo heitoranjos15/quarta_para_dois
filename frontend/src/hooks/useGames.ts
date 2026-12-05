@@ -51,3 +51,26 @@ export function useGameWeather(gameId: string) {
     enabled: !!gameId,
   });
 }
+
+export function useBoxScore(gameId: string) {
+  return useQuery({
+    queryKey: ['boxScore', gameId],
+    queryFn: () => api.getBoxScore(gameId),
+    enabled: !!gameId,
+  });
+}
+
+export function useCalendar(season: number) {
+  return useQuery({
+    queryKey: ['calendar', season],
+    queryFn: () => api.getCalendar(season),
+    enabled: !!season,
+  });
+}
+
+export function useCurrentWeek() {
+  return useQuery({
+    queryKey: ['currentWeek'],
+    queryFn: api.getCurrentWeek,
+  });
+}

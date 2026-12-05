@@ -17,6 +17,13 @@
   --accent-green: #16a34a;
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+
+  /* Game page redesign tokens */
+  --bg: #f4f5f7; --surface: #ffffff; --surface-2: #f8f9fb;
+  --ink: #15181e; --ink-2: #4a5160; --ink-3: #868d9b; --rule: #e2e5ea; --grid: #eef0f3;
+  --accent: #2f6fde;
+  --r-td: #1f9d55; --r-fg: #b7791f; --r-punt: #868d9b; --r-to: #d64545; --r-downs: #dd6b20; --r-end: #64748b;
+  --epa-pos: #1f9d55; --epa-neg: #d64545;
 }
 
 .dark {
@@ -34,6 +41,12 @@
   --accent-green: #22c55e;
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+
+  --bg: #0e1014; --surface: #15181e; --surface-2: #1a1e25;
+  --ink: #eef0f3; --ink-2: #b4bac6; --ink-3: #7c8493; --rule: #272b34; --grid: #1f232b;
+  --accent: #6f9cf0;
+  --r-td: #3ecf7a; --r-fg: #e9b949; --r-punt: #7c8493; --r-to: #f06363; --r-downs: #f59e4a; --r-end: #8b95a7;
+  --epa-pos: #3ecf7a; --epa-neg: #f06363;
 }
 
 * {
