@@ -188,3 +188,44 @@ func TestSummary_DecodesKickoff(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(`{"header":{"competitions":[{"date":"2026-10-23T00:15:00-04:00"}]}}`), &raw))
 	assert.True(t, raw.toSummary().Kickoff.Equal(time.Date(2026, 10, 23, 4, 15, 0, 0, time.UTC)))
 }
+
+func TestSummary_BoxScore(t *testing.T) {
+	f := newFakeESPN(t, fixture(t, "summary_final_401873007.json"))
+	s, err := f.client(t).Summary(context.Background(), "401873007")
+	require.NoError(t, err)
+
+	// GB is home, DAL away.
+	require.Len(t, s.TeamStats, 25)
+	assert.Equal(t, TeamStat{"firstDowns", "1st Downs", "20", "24"}, s.TeamStats[0])
+	for _, row := range s.TeamStats {
+		if row.Name == "totalYards" {
+			assert.Equal(t, "318", row.Home)
+			assert.Equal(t, "303", row.Away)
+		}
+	}
+
+	var passing *BoxCategory
+	for i, c := range s.Players {
+		if c.Team == "DAL" && c.Name == "passing" {
+			passing = &s.Players[i]
+		}
+	}
+	require.NotNil(t, passing)
+	assert.Equal(t, "C/ATT", passing.Labels[0])
+	assert.Equal(t, "255", passing.Totals[1])
+	require.NotEmpty(t, passing.Athletes)
+	a := passing.Athletes[0]
+	assert.Equal(t, BoxAthlete{Name: "Dak Prescott", FirstName: "Dak", LastName: "Prescott", Jersey: "4", Stats: a.Stats}, a)
+	assert.Equal(t, "258", a.Stats[1])
+	assert.Equal(t, "DAL", s.Players[0].Team, "away categories first")
+
+	assert.Equal(t, TeamColor{"204e32", "ffb612"}, s.HomeColor)
+}
+
+func TestSummary_ScheduledNoBoxScore(t *testing.T) {
+	f := newFakeESPN(t, fixture(t, "summary_scheduled_401873010.json"))
+	s, err := f.client(t).Summary(context.Background(), "401873010")
+	require.NoError(t, err)
+	assert.Empty(t, s.TeamStats)
+	assert.Empty(t, s.Players)
+}

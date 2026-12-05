@@ -45,6 +45,30 @@ type Summary struct {
 	VenueIndoor *bool
 	Odds        *Odds // pickcenter[0]; nil when absent
 	Plays       []SummaryPlay
+	TeamStats   []TeamStat    // ESPN order, home and away paired by position
+	Players     []BoxCategory // away team's categories first, then home, each in ESPN order
+	HomeColor   TeamColor
+	AwayColor   TeamColor
+}
+
+// TeamStat is one box score team-stat row, with ESPN's display values.
+type TeamStat struct{ Name, Label, Home, Away string }
+
+type BoxAthlete struct {
+	Name      string // athlete.displayName
+	FirstName string
+	LastName  string
+	Jersey    string
+	Stats     []string
+}
+
+// BoxCategory is one player-stat table (passing, rushing, ...) for one team.
+type BoxCategory struct {
+	Team     string // normalized abbreviation
+	Name     string // ESPN name: passing, rushing, receiving, ...
+	Labels   []string
+	Totals   []string
+	Athletes []BoxAthlete
 }
 
 // Summary fetches ESPN's game summary for one ESPN event id.
@@ -113,8 +137,14 @@ func (c *Client) fetchSummary(ctx context.Context, url string) (Summary, error) 
 type rawSummary struct {
 	Header struct {
 		Competitions []struct {
-			Date   string    `json:"date"`
-			Status rawStatus `json:"status"`
+			Date        string    `json:"date"`
+			Status      rawStatus `json:"status"`
+			Competitors []struct {
+				HomeAway string `json:"homeAway"`
+				Team     struct {
+					ID string `json:"id"`
+				} `json:"team"`
+			} `json:"competitors"`
 		} `json:"competitions"`
 	} `json:"header"`
 	GameInfo struct {
@@ -130,6 +160,41 @@ type rawSummary struct {
 			Indoor *bool `json:"indoor"`
 		} `json:"venue"`
 	} `json:"gameInfo"`
+	Boxscore struct {
+		Teams []struct {
+			Team struct {
+				ID             string `json:"id"`
+				Abbreviation   string `json:"abbreviation"`
+				Color          string `json:"color"`
+				AlternateColor string `json:"alternateColor"`
+			} `json:"team"`
+			Statistics []struct {
+				Name         string `json:"name"`
+				Label        string `json:"label"`
+				DisplayValue string `json:"displayValue"`
+			} `json:"statistics"`
+		} `json:"teams"`
+		Players []struct {
+			Team struct {
+				ID           string `json:"id"`
+				Abbreviation string `json:"abbreviation"`
+			} `json:"team"`
+			Statistics []struct {
+				Name     string   `json:"name"`
+				Labels   []string `json:"labels"`
+				Totals   []string `json:"totals"`
+				Athletes []struct {
+					Athlete struct {
+						DisplayName string `json:"displayName"`
+						FirstName   string `json:"firstName"`
+						LastName    string `json:"lastName"`
+						Jersey      string `json:"jersey"`
+					} `json:"athlete"`
+					Stats []string `json:"stats"`
+				} `json:"athletes"`
+			} `json:"statistics"`
+		} `json:"players"`
+	} `json:"boxscore"`
 	Pickcenter []rawOdds `json:"pickcenter"`
 	Drives     struct {
 		Previous []rawDrive `json:"previous"`
@@ -223,7 +288,70 @@ func (r rawSummary) toSummary() Summary {
 			s.Plays = append(s.Plays, SummaryPlay{Text: p.Text, Quarter: p.Period.Number, Clock: p.Clock.DisplayValue})
 		}
 	}
+	r.addBoxScore(&s)
 	return s
+}
+
+// addBoxScore fills team stats, player categories and colors. Home/away come from the
+// header competitors matched by team id; absent data stays empty.
+func (r rawSummary) addBoxScore(s *Summary) {
+	homeID := ""
+	awayID := ""
+	if len(r.Header.Competitions) > 0 {
+		for _, c := range r.Header.Competitions[0].Competitors {
+			switch c.HomeAway {
+			case "home":
+				homeID = c.Team.ID
+			case "away":
+				awayID = c.Team.ID
+			}
+		}
+	}
+	teams := r.Boxscore.Teams
+	home, away := -1, -1
+	for i, t := range teams {
+		switch t.Team.ID {
+		case homeID:
+			home = i
+		case awayID:
+			away = i
+		}
+	}
+	if home >= 0 {
+		s.HomeColor = TeamColor{Primary: teams[home].Team.Color, Alternate: teams[home].Team.AlternateColor}
+	}
+	if away >= 0 {
+		s.AwayColor = TeamColor{Primary: teams[away].Team.Color, Alternate: teams[away].Team.AlternateColor}
+	}
+	// Before kickoff ESPN fills these with season averages, not game stats.
+	if home >= 0 && away >= 0 && s.Status != StatusScheduled {
+		h, a := teams[home].Statistics, teams[away].Statistics
+		// Paired by position: ESPN repeats the name "Interceptions thrown".
+		for i, st := range h {
+			row := TeamStat{Name: st.Name, Label: st.Label, Home: st.DisplayValue}
+			if i < len(a) {
+				row.Away = a[i].DisplayValue
+			}
+			s.TeamStats = append(s.TeamStats, row)
+		}
+	}
+	for _, id := range []string{awayID, homeID} {
+		for _, p := range r.Boxscore.Players {
+			if p.Team.ID != id {
+				continue
+			}
+			for _, st := range p.Statistics {
+				cat := BoxCategory{Team: NormalizeAbbr(p.Team.Abbreviation), Name: st.Name, Labels: st.Labels, Totals: st.Totals}
+				for _, a := range st.Athletes {
+					cat.Athletes = append(cat.Athletes, BoxAthlete{
+						Name: a.Athlete.DisplayName, FirstName: a.Athlete.FirstName,
+						LastName: a.Athlete.LastName, Jersey: a.Athlete.Jersey, Stats: a.Stats,
+					})
+				}
+				s.Players = append(s.Players, cat)
+			}
+		}
+	}
 }
 
 func (oc rawOpenClose) line(pick func(rawPrice) string) Line {
