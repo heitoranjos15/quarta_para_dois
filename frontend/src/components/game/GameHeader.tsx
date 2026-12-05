@@ -11,10 +11,12 @@ const kickoffFormat = new Intl.DateTimeFormat(undefined, {
 function statusText(game: Game): string {
   if (game.status === 'final') return 'Final';
   if (game.status === 'in_progress') {
-    return game.period ? `Q${game.period}${game.clock ? ` ${game.clock}` : ''}` : 'Live';
+    if (!game.period) return 'Live';
+    return `${game.period >= 5 ? 'OT' : `Q${game.period}`}${game.clock ? ` ${game.clock}` : ''}`;
   }
   if (!game.kickoff) return 'Kickoff time not available';
-  return kickoffFormat.format(new Date(game.kickoff));
+  const date = new Date(game.kickoff);
+  return isNaN(date.getTime()) ? 'Kickoff time not available' : kickoffFormat.format(date);
 }
 
 function TeamBlock({
@@ -49,8 +51,9 @@ function TeamBlock({
           {score ?? '—'}
         </span>
         {winner && (
-          <span aria-label="winner" className="text-ink">
-            ◂
+          <span className="text-ink">
+            <span aria-hidden="true">◂</span>
+            <span className="sr-only">winner</span>
           </span>
         )}
       </div>
@@ -68,8 +71,7 @@ function LineScore({ game }: { game: Game }) {
   if (!ls || (ls.home.length === 0 && ls.away.length === 0)) return null;
   const periods = Math.max(ls.home.length, ls.away.length);
   const heads = Array.from({ length: periods }, (_, i) => (i < 4 ? String(i + 1) : i === 4 ? 'OT' : `OT${i - 3}`));
-  const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
-  const row = (team: string, pts: number[]) => (
+  const row = (team: string, pts: number[], total: number | null) => (
     <tr>
       <th scope="row" className="py-0.5 pr-3 text-left font-semibold text-ink">
         {team}
@@ -79,7 +81,7 @@ function LineScore({ game }: { game: Game }) {
           {pts[i] ?? '—'}
         </td>
       ))}
-      <td className="pl-2 text-center font-bold tabular-nums text-ink">{sum(pts)}</td>
+      <td className="pl-2 text-center font-bold tabular-nums text-ink">{total ?? '—'}</td>
     </tr>
   );
   return (
@@ -98,8 +100,8 @@ function LineScore({ game }: { game: Game }) {
         </tr>
       </thead>
       <tbody>
-        {row(game.away_team, ls.away)}
-        {row(game.home_team, ls.home)}
+        {row(game.away_team, ls.away, game.away_score)}
+        {row(game.home_team, ls.home, game.home_score)}
       </tbody>
     </table>
   );

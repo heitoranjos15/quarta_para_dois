@@ -80,7 +80,7 @@ export function PairedBars({ pairs, colors, homeTeam, awayTeam }: PairedBarsProp
         const total = p.awayValue + p.homeValue;
         const empty = total === 0;
         const awayPct = empty ? 50 : (p.awayValue / total) * 100;
-        const width = (pct: number) => `${Number(pct.toFixed(1))}%`;
+        const away = Number(awayPct.toFixed(1));
         return (
           <div key={p.label}>
             <div className="mb-1 flex items-baseline justify-between gap-2 text-sm tabular-nums">
@@ -97,7 +97,7 @@ export function PairedBars({ pairs, colors, homeTeam, awayTeam }: PairedBarsProp
                 data-segment="away"
                 className={empty ? 'bg-ink-3' : undefined}
                 style={{
-                  width: width(awayPct),
+                  width: `${away}%`,
                   ...(empty
                     ? {}
                     : {
@@ -109,7 +109,7 @@ export function PairedBars({ pairs, colors, homeTeam, awayTeam }: PairedBarsProp
               <div
                 data-segment="home"
                 className={empty ? 'bg-ink-3' : undefined}
-                style={{ width: width(100 - awayPct), ...(empty ? {} : { background: colors.home }) }}
+                style={{ width: `${Number((100 - away).toFixed(1))}%`, ...(empty ? {} : { background: colors.home }) }}
               />
             </div>
           </div>

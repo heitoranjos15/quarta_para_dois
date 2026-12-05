@@ -30,10 +30,12 @@ export function Tabs({ tabs, active: controlled, defaultTab, onChange, children 
 
   return (
     <div>
-      <div className="flex overflow-x-auto border-b border-rule">
+      <div role="tablist" className="flex overflow-x-auto border-b border-rule">
         {tabs.map((t) => (
           <button
             key={t.id}
+            role="tab"
+            aria-selected={active === t.id}
             onClick={() => setActive(t.id)}
             className={`shrink-0 px-4 py-2 border-b-2 font-medium text-sm transition-colors ${
               active === t.id

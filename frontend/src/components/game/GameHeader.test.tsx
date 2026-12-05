@@ -13,7 +13,7 @@ const BASE: Game = {
   status: 'final',
   home_team: 'GB',
   away_team: 'DAL',
-  home_score: 31,
+  home_score: 23,
   away_score: 13,
   stadium: 'Lambeau Field',
   location: 'Green Bay, WI',
@@ -30,7 +30,7 @@ describe('GameHeader', () => {
   it('mutes the loser and marks the winner of a final game', () => {
     renderHeader(BASE);
     expect(within(screen.getByTestId('team-DAL')).getByText('13').className).toContain('text-ink-3');
-    expect(within(screen.getByTestId('team-GB')).getByText('31').className).not.toContain('text-ink-3');
+    expect(within(screen.getByTestId('team-GB')).getByText('23').className).not.toContain('text-ink-3');
     const winner = screen.getByTestId('team-GB');
     expect(within(winner).getByText('◂')).toBeTruthy();
     expect(within(screen.getByTestId('team-DAL')).queryByText('◂')).toBeNull();
@@ -50,6 +50,24 @@ describe('GameHeader', () => {
     expect(cells(1)).toEqual(['0', '0', '7', '6', '13']);
     expect(cells(2)).toEqual(['7', '10', '3', '3', '23']);
     expect(screen.queryByRole('columnheader', { name: 'OT' })).toBeNull();
+  });
+
+  it('takes T from the game score and never invents a 0', () => {
+    renderHeader({ ...BASE, home_score: null, linescore: { home: [], away: [0, 0, 7, 6] } });
+    const rows = screen.getAllByRole('row');
+    const last = (i: number) => within(rows[i]).getAllByRole('cell').at(-1)!.textContent;
+    expect(last(1)).toBe('13');
+    expect(last(2)).toBe('—');
+  });
+
+  it('shows OT for a live period of 5 or more', () => {
+    renderHeader({ ...BASE, status: 'in_progress', period: 5, clock: '3:10' });
+    expect(screen.getByText('OT 3:10')).toBeTruthy();
+  });
+
+  it('does not throw on an unparseable kickoff', () => {
+    renderHeader({ ...BASE, status: 'scheduled', kickoff: 'garbage', home_score: null, away_score: null });
+    expect(screen.getByTestId('game-status').textContent).toBe('Kickoff time not available');
   });
 
   it('adds an OT column for a fifth entry', () => {
