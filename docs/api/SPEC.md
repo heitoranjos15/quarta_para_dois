@@ -1,15 +1,16 @@
 # Quarta Para Dois API — Specification
 
-Version 0.2.0 · 2026-12-04
+Version 0.3.0 · 2026-12-05
 
-A read-only JSON API for NFL schedules, scores, team stats, drives, play-by-play and the game Notes: injuries, referee, venue, weather and odds. It covers every season from 1999 on. The machine-readable contract is [`openapi.yaml`](./openapi.yaml), and this document describes the same API in prose.
+A read-only JSON API for NFL schedules, scores, team stats, box scores, drives, play-by-play and the game Notes: injuries, referee, venue, weather and odds. It covers every season from 1999 on. The machine-readable contract is [`openapi.yaml`](./openapi.yaml), and this document describes the same API in prose.
 
-**New in 0.2.0:**
-- `GET /api/games/{gameID}` now returns `officials` and `odds`.
-- New `GET /api/games/{gameID}/injuries`.
-- New `GET /api/games/{gameID}/weather`.
-- New `GET /api/games/{gameID}/boxscore`.
-- `GET /api/games/{gameID}/notes` is **removed**.
+**New in 0.3.0** (all additive; nothing from 0.2.0 is renamed or removed):
+- New `GET /api/current-week` and `GET /api/seasons/{year}/calendar`.
+- New `GET /api/games/{gameID}/boxscore`, with EPA per player.
+- `Game` gains records, line score, broadcast, leaders, odds, team colors and the live clock.
+- `PlayDetail` gains `yards_gained`, `game_seconds_remaining` and `posteam`.
+
+See section 5 for the full list of changes since 0.1.0.
 
 ---
 
@@ -116,7 +117,7 @@ Notation: `T?` means the value can be `null`. "Optional" means the key may be mi
 | `roof` | String, optional | `outdoors`, `dome`, `closed`, `open`; missing when unknown |
 | `surface` | String, optional | e.g. `grass`, `fieldturf`, `sportturf`, `matrixturf`, `a_turf`, `astroturf`, `artificial`; missing when unknown |
 | `stadium_id` | String, optional **(new)** | nflverse stadium ID, e.g. `GNB00` |
-| `home_record`, `away_record` | `Record`, optional **(new)** | `total`, `home`, `away` (Strings, e.g. `"4-2"`). Left out when ESPN has none. |
+| `home_record`, `away_record` | `TeamRecord`, optional **(new)** | `total`, `home`, `away` (Strings, e.g. `"4-2"`). Left out when ESPN has none. |
 | `linescore` | `LineScore`, optional **(new)** | `home` and `away`: `[Int]` points per period (OT as a fifth entry). Left out before kickoff. |
 | `broadcast` | String, optional **(new)** | First national broadcast, e.g. `NBC` |
 | `leaders` | `[Leader]`, optional **(new)** | Up to one per `category` (`pass`, `rush`, `rec`). Left out when ESPN has none. |
@@ -314,7 +315,7 @@ Example:
 }
 ```
 
-### 3.4a BoxScore (`/games/{gameID}/boxscore`) — new
+### 3.5 BoxScore (`/games/{gameID}/boxscore`) — new
 
 | Field | Type | Notes |
 |---|---|---|
@@ -342,7 +343,7 @@ EPA rules:
 - `epa` and `total_epa` are `null`, **never** `0`, when play-by-play isn't published yet, when no play matched the player, or when two athletes in the same team and category share a `short_name`. Show `null` as "no data".
 - A game with no ESPN box score is a 404 `{"error":"box score not available yet"}`.
 
-### 3.5 TeamComparisonStats (`/games/{gameID}/stats`)
+### 3.6 TeamComparisonStats (`/games/{gameID}/stats`)
 
 `home_team` and `away_team` (String), plus four `TeamUnitStats` objects: `home_offense`, `home_defense`, `away_offense` and `away_defense`. A defense unit holds the stats it allowed to the opposing offense.
 
@@ -356,7 +357,7 @@ EPA rules:
 | `time_of_possession_ns` | Int64 | **Nanoseconds** |
 | `explosive_plays`, `turnovers` | Int | |
 
-### 3.6 QuarterPlays (`/games/{gameID}/plays`)
+### 3.7 QuarterPlays (`/games/{gameID}/plays`)
 
 The response is an array with one entry per quarter: `quarter` (Int, 5 = OT), `plays` (`[PlayDetail]`) and `drives` (`[DriveSummary]?`). `drives` is `null` when no drive started in that quarter.
 
@@ -382,7 +383,7 @@ The response is an array with one entry per quarter: `quarter` (Int, 5 = OT), `p
 
 **DriveSummary:** `drive_id`, `start_yardline`, `end_yardline`, `yards` and `play_count` (Int), `result` (`DriveResult`), and `top_ns` (Int64, nanoseconds).
 
-### 3.7 DriveSummaryResponse (`/games/{gameID}/drives`)
+### 3.8 DriveSummaryResponse (`/games/{gameID}/drives`)
 
 `quarters` is a dictionary keyed by the quarter **as a string** (`"1"`–`"4"`, with `"5"` for OT). Quarters with no drive starts are left out. Sort the keys numerically.
 
@@ -397,7 +398,7 @@ The response is an array with one entry per quarter: `quarter` (Int, 5 = OT), `p
   - `plays` (`[PlayDetail]`).
   - Inside `/drives`, each play's `drive_*` fields are zero or empty. Read those values from the `DriveDetail` instead. `yards_gained`, `game_seconds_remaining` and `posteam` are filled there too.
 
-### 3.8 DriveResult
+### 3.9 DriveResult
 
 `TOUCHDOWN`, `FIELD_GOAL`, `MISSED_FIELD_GOAL`, `PUNT`, `DOWNS`, `INTERCEPTION`, `FUMBLE_LOST`, `SAFETY`, `END_OF_HALF`, `END_OF_GAME`, `OTHER`, or `""`.
 
@@ -424,14 +425,24 @@ The response is an array with one entry per quarter: `quarter` (Int, 5 = OT), `p
 
 8. **Freshness:** finished games are cached for 30 days and upcoming games for up to an hour. Live games are not cached. To follow a live game, poll `/api/games/{id}` every 30–60 s while it's on screen.
 
-## 5. Changes from 0.1.0
+## 5. Changes
+
+### From 0.2.0 to 0.3.0
+
+| Change | Action for clients |
+|---|---|
+| `GET /api/current-week` added | New model `CurrentWeek`; use it to open the app on the current week |
+| `GET /api/seasons/{year}/calendar` added | New model `CalendarWeek`; week labels and date ranges |
+| `GET /api/games/{id}/boxscore` added | New models `BoxScore`, `BoxTeamStat`, `BoxCategory`, `BoxAthlete`; `epa` is nullable |
+| `Game` gains `home_record`, `away_record`, `linescore`, `broadcast`, `leaders`, `odds`, `home_color`, `away_color`, `period`, `clock` | All optional; decode as optionals. Week lists include closing odds for final games; team schedules don't |
+| `PlayDetail` gains `yards_gained`, `game_seconds_remaining`, `posteam` | Present on `/plays` and `/drives` |
+
+### From 0.1.0 to 0.2.0
 
 | Change | Action for clients |
 |---|---|
 | `GET /api/games/{id}/notes` removed | Use `Game.stadium` / `roof` / `surface` / `indoor`, plus `/weather` |
 | `GET /api/games/{id}` returns `GameDetail` | Add `officials` and `odds` to the model |
 | `Game.stadium_id` added (optional) | Optional field |
-| `Game` gains `home_record`, `away_record`, `linescore`, `broadcast`, `leaders`, `odds`, `home_color`, `away_color`, `period`, `clock` (all optional) | Optional fields; week lists include closing odds for final games |
 | `GET /api/games/{id}/injuries` added | New model |
 | `GET /api/games/{id}/weather` added | New model |
-| `GET /api/games/{id}/boxscore` added | New model |

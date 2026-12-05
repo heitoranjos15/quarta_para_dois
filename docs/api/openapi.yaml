@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Quarta Para Dois API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Read-only NFL game analytics API. Schedules and scores come from ESPN and nflverse's
     games.csv; play-by-play, team stats and drives come from nflverse play-by-play data.
@@ -772,7 +772,7 @@ components:
           items: { type: string }
         epa:
           type: [number, "null"]
-          description: "Expected points added on the player's passes, rushes or receptions. `null` when play-by-play isn't published, no play matched, or two athletes in the table share a `short_name`."
+          description: "Expected points added on the player's passes, rushes or targets (every pass thrown to him, caught or not). `null` when play-by-play isn't published, no play matched, or two athletes in the table share a `short_name`."
           example: -1.8
 
     Official:
