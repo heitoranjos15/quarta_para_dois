@@ -14,41 +14,44 @@ interface Point {
   key: string;
   value: number;
   label: string;
-  glyph?: string;
-  row: 'above' | 'below';
+  glyph: string;
+  row: 'open' | 'close' | 'ref';
 }
 
+/** Open, close and reference markers (final, pick'em) each get their own row so labels never overprint. */
 function Dumbbell({ title, points, from, to }: { title: string; points: Point[]; from: number; to: number }) {
   const pos = (v: number) => `${((v - from) / (to - from)) * 100}%`;
-  const sorted = [...points].sort((a, b) => a.value - b.value);
-  const values = points.filter((p) => p.glyph).map((p) => p.value);
-  const lo = Math.min(...values);
-  const hi = Math.max(...values);
+  const rows: Point['row'][] = ['open', 'close', 'ref'];
+  const bar = points.filter((p) => p.row !== 'ref').map((p) => p.value);
+  const lo = Math.min(...bar);
+  const hi = Math.max(...bar);
   return (
     <div className="mb-2">
       <p className="text-sm text-ink-3">{title}</p>
-      <div className="relative mx-6 h-14 text-xs">
-        <div className="absolute left-0 right-0 top-1/2 h-px bg-[var(--rule)]" />
-        {values.length > 1 && (
-          <div className="absolute top-1/2 h-0.5 bg-[var(--ink-3)]" style={{ left: pos(lo), width: `${((hi - lo) / (to - from)) * 100}%` }} />
-        )}
-        {sorted.map((p) => (
-          <div
-            key={p.key}
-            className="absolute -translate-x-1/2 whitespace-nowrap text-center"
-            style={{ left: pos(p.value), top: p.row === 'above' ? 0 : undefined, bottom: p.row === 'below' ? 0 : undefined }}
-          >
-            {p.row === 'below' && p.glyph && (
-              <span aria-hidden className="block text-base leading-none text-ink">
-                {p.glyph}
-              </span>
+      <div className="mx-6 text-xs">
+        {rows.map((row) => (
+          <div key={row} data-row={row} className="relative h-5">
+            {row === 'close' && (
+              <div className="absolute left-0 right-0 top-0 h-px bg-[var(--rule)]" aria-hidden />
             )}
-            <span className={p.glyph ? 'font-medium text-ink' : 'text-ink-3'}>{p.label}</span>
-            {p.row === 'above' && p.glyph && (
-              <span aria-hidden className="block text-base leading-none text-ink">
-                {p.glyph}
-              </span>
+            {row === 'close' && bar.length > 1 && (
+              <div
+                data-testid="connector"
+                className="absolute top-0 h-0.5 bg-[var(--ink-3)]"
+                style={{ left: pos(lo), width: `${((hi - lo) / (to - from)) * 100}%` }}
+                aria-hidden
+              />
             )}
+            {points
+              .filter((p) => p.row === row)
+              .map((p) => (
+                <div key={p.key} className="absolute top-0.5 -translate-x-1/2 whitespace-nowrap" style={{ left: pos(p.value) }}>
+                  <span aria-hidden className="mr-1 text-ink">
+                    {p.glyph}
+                  </span>
+                  <span className={row === 'ref' ? 'text-ink-3' : 'font-medium text-ink'}>{p.label}</span>
+                </div>
+              ))}
           </div>
         ))}
       </div>
@@ -99,19 +102,19 @@ export function LineMovement({
   const { spread, total, result } = odds;
 
   const spreadPoints: Point[] = [];
-  if (spread.open !== null) spreadPoints.push({ key: 'so', value: spread.open, label: `${homeTeam} ${fmt(spread.open, true)}`, glyph: '○', row: 'above' });
-  if (spread.close !== null) spreadPoints.push({ key: 'sc', value: spread.close, label: `${homeTeam} ${fmt(spread.close, true)}`, glyph: '●', row: 'below' });
+  if (spread.open !== null) spreadPoints.push({ key: 'so', value: spread.open, label: `${homeTeam} ${fmt(spread.open, true)}`, glyph: '○', row: 'open' });
+  if (spread.close !== null) spreadPoints.push({ key: 'sc', value: spread.close, label: `${homeTeam} ${fmt(spread.close, true)}`, glyph: '●', row: 'close' });
   const spreadVals = spreadPoints.map((p) => p.value);
   const spreadFrom = Math.min(...spreadVals, 0) - 1;
   const spreadTo = Math.max(...spreadVals, 0) + 1;
-  spreadPoints.push({ key: 'pk', value: 0, label: "pick'em", row: 'above' });
+  spreadPoints.push({ key: 'pk', value: 0, label: "pick'em", glyph: '┆', row: 'ref' });
 
   const totalPoints: Point[] = [];
-  if (total.open !== null) totalPoints.push({ key: 'to', value: total.open, label: fmt(total.open), glyph: '○', row: 'above' });
-  if (total.close !== null) totalPoints.push({ key: 'tc', value: total.close, label: fmt(total.close), glyph: '●', row: 'below' });
+  if (total.open !== null) totalPoints.push({ key: 'to', value: total.open, label: fmt(total.open), glyph: '○', row: 'open' });
+  if (total.close !== null) totalPoints.push({ key: 'tc', value: total.close, label: fmt(total.close), glyph: '●', row: 'close' });
   const showFinal = finalTotal !== null && result !== null;
   const totalVals = [...totalPoints.map((p) => p.value), ...(showFinal ? [finalTotal] : [])];
-  if (showFinal) totalPoints.push({ key: 'tf', value: finalTotal, label: `Final ${finalTotal}`, glyph: '◆', row: 'above' });
+  if (showFinal) totalPoints.push({ key: 'tf', value: finalTotal, label: `Final ${finalTotal}`, glyph: '◆', row: 'ref' });
 
   const spreadText = result ? spreadSentence(result, homeTeam, awayTeam) : null;
   const totalText = result ? totalSentence(result, total.close, finalTotal) : null;

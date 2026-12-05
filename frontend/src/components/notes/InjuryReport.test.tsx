@@ -95,5 +95,27 @@ describe('InjuryReport', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Show 4 practice-only players' }));
       expect(screen.getByText('Practice P')).toBeInTheDocument();
     });
+
+    it('matches through a Jr. suffix', () => {
+      const r: Report = { status: 'available', home: [player('Marvin Harrison Jr.', 'Out')], away: [] };
+      const g: InGameInjuries = {
+        home: [{ player: 'M.Harrison', quarter: 2, clock: '3:00', returned: false, return_quarter: 0, return_clock: '' }],
+        away: [],
+      };
+      renderReport(r, g);
+
+      expect(screen.getByText(/hurt in game, Q2 3:00/)).toBeInTheDocument();
+    });
+
+    it('flags neither player when two share initial and surname', () => {
+      const r: Report = { status: 'available', home: [player('Marcus Smith', 'Out'), player('Mike Smith', 'Questionable')], away: [] };
+      const g: InGameInjuries = {
+        home: [{ player: 'M.Smith', quarter: 2, clock: '3:00', returned: false, return_quarter: 0, return_clock: '' }],
+        away: [],
+      };
+      renderReport(r, g);
+
+      expect(screen.queryByText(/hurt in game/)).not.toBeInTheDocument();
+    });
   });
 });

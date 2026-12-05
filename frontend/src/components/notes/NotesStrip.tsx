@@ -22,11 +22,13 @@ function WeatherCell({ weather, loading }: { weather: GameWeather | null; loadin
   if (!weather) return <Missing>Not available</Missing>;
   if (weather.status === 'indoors') return <Value>Indoors</Value>;
   if (weather.status === 'not_yet') return <Missing>Forecast not available yet</Missing>;
-  if (weather.status !== 'available' || !weather.summary) return <Missing>Not available</Missing>;
+  if (weather.status !== 'available' || (!weather.summary && weather.hours.length === 0)) return <Missing>Not available</Missing>;
   const tag = SOURCE_TAG[weather.source];
+  const temps = weather.hours.map((h) => `${Math.round(h.temperature_f)}°F`);
+  const headline = weather.summary || (temps.length > 1 ? `${temps[0]} → ${temps[temps.length - 1]}` : temps[0]);
   return (
     <>
-      <Value>{weather.summary}</Value>
+      <Value>{headline}</Value>
       {tag && <p className="text-xs text-ink-3">{tag}</p>}
     </>
   );
@@ -35,7 +37,8 @@ function WeatherCell({ weather, loading }: { weather: GameWeather | null; loadin
 function lineLabel(game: GameDetail): string | null {
   const close = game.odds?.spread.close;
   if (close === null || close === undefined) return null;
-  return `${game.home_team} ${close < 0 ? `${MINUS}${Math.abs(close)}` : close > 0 ? `+${close}` : '0'}`;
+  if (close === 0) return "Pick'em";
+  return `${game.home_team} ${close < 0 ? `${MINUS}${Math.abs(close)}` : `+${close}`}`;
 }
 
 export function NotesStrip({ game, weather, weatherLoading }: { game: GameDetail; weather: GameWeather | null; weatherLoading: boolean }) {

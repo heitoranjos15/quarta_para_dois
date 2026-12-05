@@ -11,6 +11,7 @@ const moment = (quarter: number, clock: string) => `${quarter >= 5 ? 'OT' : `Q${
 function samePlayer(reported: string, inGame: string): boolean {
   const split = (n: string) => {
     const parts = n.replace(/\./g, '. ').trim().split(/\s+/);
+    while (parts.length > 1 && /^(jr|sr|ii|iii|iv|v)\.?$/i.test(parts[parts.length - 1])) parts.pop();
     return { first: (parts[0] ?? '').charAt(0).toLowerCase(), last: (parts[parts.length - 1] ?? '').toLowerCase() };
   };
   const a = split(reported);
@@ -54,7 +55,12 @@ function TeamList({ team, players, hurtInGame }: { team: string; players: Report
     .filter((p) => p.report_status !== '')
     .sort((a, b) => STATUS_ORDER.indexOf(a.report_status) - STATUS_ORDER.indexOf(b.report_status));
   const practiceOnly = players.filter((p) => p.report_status === '');
-  const hurtFor = (p: ReportedPlayer) => hurtInGame.find((h) => samePlayer(p.name, h.player));
+  // Two report players matching one in-game name is ambiguous: flag neither.
+  const hurtFor = (p: ReportedPlayer) => {
+    const h = hurtInGame.find((x) => samePlayer(p.name, x.player));
+    if (!h || players.filter((q) => samePlayer(q.name, h.player)).length > 1) return undefined;
+    return h;
+  };
   const rows = showPractice ? [...listed, ...practiceOnly] : listed;
 
   return (

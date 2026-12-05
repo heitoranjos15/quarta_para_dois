@@ -70,4 +70,18 @@ describe('NotesStrip', () => {
     renderStrip({ ...game, roof: 'dome' }, { ...weather, status: 'indoors' });
     expect(screen.getAllByText('Indoors').length).toBeGreaterThanOrEqual(1);
   });
+
+  it("reads Pick'em for a zero spread", () => {
+    renderStrip({ ...game, odds: { ...game.odds!, spread: { open: -1, close: 0 } } });
+
+    expect(screen.getByText("Pick'em")).toBeInTheDocument();
+    expect(screen.queryByText('GB 0')).not.toBeInTheDocument();
+  });
+
+  it('shows the temperatures when there are hours but no summary', () => {
+    const hour = (t: number) => ({ time: 'x', condition: '', temperature_f: t, precipitation_in: 0, snowfall_in: 0, wind_mph: 0, gusts_mph: 0 });
+    renderStrip(game, { ...weather, summary: '', hours: [hour(56), hour(49)] });
+
+    expect(screen.getByText('56°F → 49°F')).toBeInTheDocument();
+  });
 });
