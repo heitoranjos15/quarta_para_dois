@@ -20,11 +20,16 @@ function withInterceptions(defense: BoxCategory, interceptions: BoxCategory | un
   const idx = interceptions?.labels.indexOf('INT') ?? -1;
   if (!interceptions || idx < 0) return defense;
   const byName = new Map(interceptions.athletes.map((a) => [a.name, a.stats[idx] ?? '0']));
+  const listed = new Set(defense.athletes.map((a) => a.name));
+  // A player credited only in the interceptions list has no other defensive data: "—", never 0.
+  const interceptionOnly = interceptions.athletes
+    .filter((a) => !listed.has(a.name))
+    .map((a) => ({ ...a, stats: [...defense.labels.map(() => '—'), a.stats[idx] ?? '0'] }));
   return {
     ...defense,
     labels: [...defense.labels, 'INT'],
     totals: [...defense.totals, interceptions.totals[idx] ?? '0'],
-    athletes: defense.athletes.map((a) => ({ ...a, stats: [...a.stats, byName.get(a.name) ?? '0'] })),
+    athletes: [...defense.athletes.map((a) => ({ ...a, stats: [...a.stats, byName.get(a.name) ?? '0'] })), ...interceptionOnly],
   };
 }
 
@@ -34,8 +39,9 @@ function teamCategories(players: BoxCategory[], team: string): Map<string, BoxCa
   const result = new Map<string, BoxCategory>();
   for (const name of ORDER) {
     const c = mine.find((p) => p.category === name);
-    if (!c || c.athletes.length === 0) continue;
-    result.set(name, name === 'defensive' ? withInterceptions(c, mine.find((p) => p.category === 'interceptions')) : c);
+    if (!c) continue;
+    const merged = name === 'defensive' ? withInterceptions(c, mine.find((p) => p.category === 'interceptions')) : c;
+    if (merged.athletes.length > 0) result.set(name, merged);
   }
   return result;
 }

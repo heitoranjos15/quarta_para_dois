@@ -71,7 +71,33 @@ const tableFor = (name: string) => screen.getByRole('table', { name }) as HTMLEl
 const rowOf = (table: HTMLElement, text: string) => within(table).getByText(text).closest('tr') as HTMLElement;
 const cells = (row: HTMLElement) => Array.from(row.querySelectorAll('th,td')).map((c) => c.textContent);
 
+const withPlayers = (extra: BoxCategory[]) => ({ ...BOX, players: [...PLAYERS, ...extra] });
+
 describe('BoxScoreTab', () => {
+  it('keeps a player listed only in interceptions, with INT and em dashes elsewhere', () => {
+    renderTab({ box: withPlayers([cat('GB', 'defensive', DEF, ['9', '5', '0', '0', '0', '0', '0'], [ath('Xavier McKinney', '29', ['9', '5', '0', '0', '0', '0', '0'])]), cat('GB', 'interceptions', ['INT', 'YDS', 'TD'], ['1', '0', '0'], [ath('Nate Hobbs', '39', ['1', '0', '0'])])]) });
+    const row = rowOf(tableFor('GB Defense'), 'Nate Hobbs');
+    expect(cells(row).slice(1)).toEqual(['—', '—', '—', '—', '—', '—', '—', '1']);
+    expect(cells(rowOf(tableFor('GB Defense'), 'Xavier McKinney')).pop()).toBe('0');
+  });
+
+  it('renders the defense table when only interceptions have athletes', () => {
+    renderTab({ box: withPlayers([cat('GB', 'defensive', DEF, [], []), cat('GB', 'interceptions', ['INT', 'YDS', 'TD'], ['1', '0', '0'], [ath('Nate Hobbs', '39', ['1', '0', '0'])])]) });
+    expect(within(tableFor('GB Defense')).getByText('Nate Hobbs')).toBeTruthy();
+  });
+
+  it('shows ESPN "--" as an em dash', () => {
+    renderTab();
+    expect(cells(rowOf(tableFor('DAL Passing'), 'Team'))).not.toContain('--');
+    expect(cells(rowOf(tableFor('DAL Passing'), 'Team'))).toContain('—');
+  });
+
+  it('sorts negative yardage below zero', () => {
+    renderTab({ box: withPlayers([cat('GB', 'rushing', ['CAR', 'YDS', 'AVG', 'TD', 'LONG'], ['3', '8', '2.7', '0', '6'], [ath('Kaleb Johnson', '26', ['1', '-2', '-2.0', '0', '-2']), ath('Josh Jacobs', '8', ['1', '0', '0.0', '0', '0']), ath('Emanuel Wilson', '31', ['1', '10', '10.0', '0', '10'])])]) });
+    const names = within(tableFor('GB Rushing')).getAllByRole('row').map((r) => r.querySelector('th')?.textContent ?? '');
+    expect(names.slice(1, 4).map((n) => n.replace(/#\d+/, ''))).toEqual(['Emanuel Wilson', 'Josh Jacobs', 'Kaleb Johnson']);
+  });
+
   it('shows the passer EPA with a true minus sign', () => {
     renderTab();
     const row = rowOf(tableFor('DAL Passing'), 'Dak Prescott');

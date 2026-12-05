@@ -25,6 +25,8 @@ const CATEGORY_TITLES: Record<string, string> = {
 const EPA_CATEGORIES = new Set(['passing', 'rushing', 'receiving']);
 const SORT_LABEL: Record<string, string> = { rushing: 'YDS', receiving: 'YDS', defensive: 'TOT' };
 const COLLAPSED_ROWS = 5;
+/** ESPN's "--" placeholder shows as an em dash, like every other missing value. */
+const show = (v: string | undefined) => (v === undefined || v === '--' ? '—' : v);
 const NUMBER = /^-?\d+(\.\d+)?$/;
 
 /** Sorts by the category's sort column, descending; ties and unsortable categories keep ESPN's order. */
@@ -98,7 +100,7 @@ export function CategoryTable({ category, teamName, color, hatched }: CategoryTa
                     key={label}
                     className={`py-2 pl-3 text-right tabular-nums text-ink ${isLeader(leaders, c, a.stats[c]) ? 'font-bold' : ''}`}
                   >
-                    {a.stats[c] ?? '—'}
+                    {show(a.stats[c])}
                   </td>
                 ))}
                 {showEpa && <EpaCell epa={a.epa} />}
@@ -110,7 +112,7 @@ export function CategoryTable({ category, teamName, color, hatched }: CategoryTa
               </th>
               {category.labels.map((label, c) => (
                 <td key={label} className="py-2 pl-3 text-right tabular-nums text-ink">
-                  {category.totals[c] ?? '—'}
+                  {show(category.totals[c])}
                 </td>
               ))}
               {showEpa && <EpaCell epa={category.total_epa} />}
