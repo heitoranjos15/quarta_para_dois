@@ -8,6 +8,8 @@ interface TeamStatsTabProps {
   homeTeam: string;
   awayTeam: string;
   colors: { home: string; away: string };
+  /** The request failed for a reason other than "not published yet". */
+  efficiencyFailed?: boolean;
 }
 
 interface Group {
@@ -107,7 +109,7 @@ function EfficiencyRows({ away, home }: { away: TeamComparisonStats['away_offens
   );
 }
 
-export function TeamStatsTab({ teamStats, efficiency, homeTeam, awayTeam, colors }: TeamStatsTabProps) {
+export function TeamStatsTab({ teamStats, efficiency, homeTeam, awayTeam, colors, efficiencyFailed }: TeamStatsTabProps) {
   const rows = teamStats ? buildRows(teamStats) : [];
   const heading = { colors, homeTeam, awayTeam };
 
@@ -149,7 +151,7 @@ export function TeamStatsTab({ teamStats, efficiency, homeTeam, awayTeam, colors
             </table>
           </div>
         ) : (
-          <p className="text-ink-2">Available after the game</p>
+          <p className="text-ink-2">{efficiencyFailed ? 'Not available' : 'Available after the game'}</p>
         )}
       </section>
     </div>

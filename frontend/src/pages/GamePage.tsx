@@ -86,10 +86,13 @@ export function GamePage() {
   );
 }
 
+const isNotFound = (e: unknown) => (e as { response?: { status?: number } }).response?.status === 404;
+
 function TeamStatsPanel({ game }: { game: Game }) {
   const colors = useTeamColors(game);
   const { data: box, isLoading: boxLoading } = useBoxScore(game.game_id);
-  const { data: efficiency, isLoading: effLoading } = useGameStats(game.game_id);
+  const { data: efficiency, isLoading: effLoading, error: effError } = useGameStats(game.game_id);
+  const efficiencyFailed = effError !== null && !isNotFound(effError);
 
   if (boxLoading || effLoading) {
     return <div className="card p-8 text-center text-[var(--text-secondary)]">Loading team stats...</div>;
@@ -102,6 +105,7 @@ function TeamStatsPanel({ game }: { game: Game }) {
       homeTeam={game.home_team}
       awayTeam={game.away_team}
       colors={colors}
+      efficiencyFailed={efficiencyFailed}
     />
   );
 }

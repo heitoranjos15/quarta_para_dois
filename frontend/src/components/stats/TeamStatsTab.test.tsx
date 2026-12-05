@@ -5,32 +5,32 @@ import type { BoxTeamStat, TeamComparisonStats, TeamUnitStats } from '../../api/
 
 const stat = (name: string, label: string, away: string, home: string): BoxTeamStat => ({ name, label, away, home });
 
-// DAL (away) @ GB (home), ESPN order, including the repeated `interceptions`.
+// DAL (away) @ GB (home): ESPN's real labels and values (backend/internal/espn/testdata/summary_final_401873007.json).
 const TEAM_STATS: BoxTeamStat[] = [
   stat('firstDowns', '1st Downs', '24', '20'),
-  stat('firstDownsPassing', 'Passing 1st downs', '16', '12'),
-  stat('firstDownsRushing', 'Rushing 1st downs', '7', '6'),
-  stat('firstDownsPenalty', 'Penalty', '1', '2'),
+  stat('firstDownsPassing', 'Passing 1st downs', '16', '13'),
+  stat('firstDownsRushing', 'Rushing 1st downs', '4', '4'),
+  stat('firstDownsPenalty', '1st downs from penalties', '4', '3'),
   stat('thirdDownEff', '3rd down efficiency', '5-13', '11-18'),
   stat('fourthDownEff', '4th down efficiency', '2-4', '1-1'),
-  stat('totalOffensivePlays', 'Total Plays', '64', '60'),
+  stat('totalOffensivePlays', 'Total Plays', '70', '70'),
   stat('totalYards', 'Total Yards', '303', '318'),
-  stat('yardsPerPlay', 'Yards per Play', '4.7', '5.3'),
-  stat('totalDrives', 'Total Drives', '11', '10'),
-  stat('netPassingYards', 'Net Passing Yards', '240', '250'),
+  stat('yardsPerPlay', 'Yards per Play', '4.3', '4.5'),
+  stat('totalDrives', 'Total Drives', '10', '10'),
+  stat('netPassingYards', 'Passing', '255', '261'),
   stat('completionAttempts', 'Comp/Att', '34/54', '23/41'),
-  stat('yardsPerPass', 'Yards per pass', '4.4', '6.1'),
-  stat('interceptions', 'Interceptions thrown', '1', '0'),
-  stat('sacksYardsLost', 'Sacks-Yards Lost', '2-12', '1-7'),
-  stat('rushingYards', 'Rushing', '63', '68'),
-  stat('rushingAttempts', 'Rushing Attempts', '20', '19'),
-  stat('yardsPerRushAttempt', 'Yards per rush', '3.2', '3.6'),
+  stat('yardsPerPass', 'Yards per pass', '4.6', '5.9'),
+  stat('interceptions', 'Interceptions thrown', '2', '1'),
+  stat('sacksYardsLost', 'Sacks-Yards Lost', '1-3', '3-15'),
+  stat('rushingYards', 'Rushing', '48', '57'),
+  stat('rushingAttempts', 'Rushing Attempts', '15', '26'),
+  stat('yardsPerRushAttempt', 'Yards per rush', '3.2', '2.2'),
   stat('redZoneAttempts', 'Red Zone (Made-Att)', '2-4', '2-4'),
   stat('totalPenaltiesYards', 'Penalties', '11-108', '11-96'),
   stat('turnovers', 'Turnovers', '2', '1'),
-  stat('fumblesLost', 'Fumbles lost', '1', '0'),
-  stat('interceptions', 'Interceptions thrown', '77', '88'),
-  stat('defensiveTouchdowns', 'Defensive TDs', '0', '0'),
+  stat('fumblesLost', 'Fumbles lost', '0', '0'),
+  stat('interceptions', 'Interceptions thrown', '2', '1'),
+  stat('defensiveTouchdowns', 'Defensive / Special Teams TDs', '0', '0'),
   stat('possessionTime', 'Possession', '29:09', '30:51'),
 ];
 
@@ -61,8 +61,11 @@ describe('TeamStatsTab', () => {
     expect(texts(rowOf('1st Downs'))).toEqual(['1st Downs', '24', '20']);
   });
 
-  it('renders Passing as a header with an indented Comp/Att child', () => {
+  it('renders Passing once, as a header, with indented children that do not repeat it', () => {
     renderTab();
+    expect(screen.getAllByText('Passing')).toHaveLength(1);
+    expect(screen.getByText('1st downs from penalties')).toBeTruthy();
+    expect(screen.getByText('Passing 1st downs')).toBeTruthy();
     expect(within(rowOf('Passing')).getByText('Passing').className).toMatch(/font-semibold/);
     const child = rowOf('Comp/Att');
     expect(texts(child)).toEqual(['Comp/Att', '34/54', '23/41']);
@@ -70,10 +73,11 @@ describe('TeamStatsTab', () => {
   });
 
   it('uses the first interceptions under Passing and the second under Turnovers', () => {
-    renderTab();
+    const distinct = TEAM_STATS.map((s, i) => (s.name === 'interceptions' && i > 15 ? stat('interceptions', s.label, '77', '88') : s));
+    renderTab({ teamStats: distinct });
     const rows = screen.getAllByText('Interceptions thrown').map((e) => e.closest('tr') as HTMLElement);
     expect(rows).toHaveLength(2);
-    expect(texts(rows[0])).toEqual(['Interceptions thrown', '1', '0']);
+    expect(texts(rows[0])).toEqual(['Interceptions thrown', '2', '1']);
     expect(texts(rows[1])).toEqual(['Interceptions thrown', '77', '88']);
   });
 
@@ -114,6 +118,12 @@ describe('TeamStatsTab', () => {
     renderTab({ efficiency: undefined });
     expect(screen.getByText('Available after the game')).toBeTruthy();
     expect(screen.queryByText('EPA/play')).toBeNull();
+  });
+
+  it('says Not available, not Available after the game, when efficiency failed', () => {
+    renderTab({ efficiency: undefined, efficiencyFailed: true });
+    expect(screen.getByText('Not available')).toBeTruthy();
+    expect(screen.queryByText('Available after the game')).toBeNull();
   });
 
   it('says Not available when the box score is missing', () => {
