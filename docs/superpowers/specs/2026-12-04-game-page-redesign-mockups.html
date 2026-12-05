@@ -1,0 +1,965 @@
+<title>Game Page Redesign</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column (~760px) with full-width mockup panels; every mockup uses the same tokens the app would ship. */
+:root {
+  --bg: #f4f5f7; --surface: #ffffff; --surface-2: #f8f9fb;
+  --ink: #15181e; --ink-2: #4a5160; --ink-3: #868d9b; --rule: #e2e5ea; --grid: #eef0f3;
+  --accent: #2f6fde;
+  --home: #204e32; --away: #002a5c;          /* GB primary, DAL primary (light theme) */
+  --r-td: #1f9d55; --r-fg: #b7791f; --r-punt: #868d9b; --r-to: #d64545; --r-downs: #dd6b20; --r-end: #64748b;
+  --epa-pos: #1f9d55; --epa-neg: #d64545;
+  --display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1014; --surface: #15181e; --surface-2: #1a1e25;
+    --ink: #eef0f3; --ink-2: #b4bac6; --ink-3: #7c8493; --rule: #272b34; --grid: #1f232b;
+    --accent: #6f9cf0;
+    --home: #ffb612; --away: #b0b7bc;        /* GB gold, DAL silver: primaries fail 3:1 on dark */
+    --r-td: #3ecf7a; --r-fg: #e9b949; --r-punt: #7c8493; --r-to: #f06363; --r-downs: #f59e4a; --r-end: #8b95a7;
+    --epa-pos: #3ecf7a; --epa-neg: #f06363;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1014; --surface: #15181e; --surface-2: #1a1e25;
+  --ink: #eef0f3; --ink-2: #b4bac6; --ink-3: #7c8493; --rule: #272b34; --grid: #1f232b;
+  --accent: #6f9cf0;
+  --home: #ffb612; --away: #b0b7bc;
+  --r-td: #3ecf7a; --r-fg: #e9b949; --r-punt: #7c8493; --r-to: #f06363; --r-downs: #f59e4a; --r-end: #8b95a7;
+  --epa-pos: #3ecf7a; --epa-neg: #f06363;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--body); }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 40px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 56px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 700; letter-spacing: .01em; text-wrap: balance; margin: 0; line-height: 1.1; }
+h1 { font-size: clamp(2.4rem, 6vw, 3.4rem); text-transform: uppercase; }
+h2 { font-size: 1.9rem; text-transform: uppercase; }
+h3 { font-size: 1.25rem; text-transform: uppercase; letter-spacing: .03em; }
+p { margin: 0; max-width: 65ch; }
+.lead { font-size: 1.1rem; color: var(--ink-2); }
+.eyebrow { font: 600 .78rem/1 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+section { display: flex; flex-direction: column; gap: 18px; }
+.muted { color: var(--ink-2); }
+.small { font-size: .85rem; color: var(--ink-3); }
+.num { font-variant-numeric: tabular-nums; }
+code { font: .85em ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface-2); border: 1px solid var(--rule); border-radius: 4px; padding: 1px 5px; }
+a { color: var(--accent); }
+button { font: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.themes { display: inline-flex; border: 1px solid var(--rule); border-radius: 999px; padding: 3px; background: var(--surface); }
+.themes button { border: 0; background: transparent; color: var(--ink-2); padding: 5px 12px; border-radius: 999px; cursor: pointer; font-size: .85rem; }
+.themes button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+.rule { background: var(--surface); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.rule b { font-weight: 600; }
+.rule span { color: var(--ink-2); font-size: .9rem; }
+
+.mock { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.mock-label { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.note { border-left: 3px solid var(--accent); padding: 2px 0 2px 14px; color: var(--ink-2); font-size: .92rem; max-width: 70ch; }
+.why { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 24px; font-size: .9rem; color: var(--ink-2); }
+.why div b { color: var(--ink); font-weight: 600; display: block; }
+
+.team { font: 700 .95rem/1 var(--display); letter-spacing: .04em; }
+.t-home { color: var(--home); }
+.t-away { color: var(--away); }
+.chip { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 14px; height: 14px; border-radius: 3px; display: inline-block; flex: none; }
+.sw-home { background: var(--home); }
+.sw-away { background: repeating-linear-gradient(135deg, var(--away) 0 2px, transparent 2px 4px); box-shadow: inset 0 0 0 1.5px var(--away); }
+
+/* Color table */
+.tablewrap { overflow-x: auto; min-width: 0; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 10px; text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+thead th { font: 600 .72rem/1.2 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); border-bottom: 1px solid var(--rule); }
+tbody td { border-bottom: 1px solid var(--grid); }
+tbody tr:last-child td { border-bottom: 0; }
+.pass { color: var(--r-td); font-weight: 600; }
+.fail { color: var(--r-to); font-weight: 600; }
+.hex { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Header mock */
+.score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+.score .side { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.score .side.right { justify-content: flex-end; text-align: right; }
+.score .abbr { font: 700 1.6rem/1 var(--display); }
+.score .rec { font-size: .8rem; color: var(--ink-3); }
+.score .pts { font: 700 2.6rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.score .pts.lose { color: var(--ink-3); }
+.lines { font-size: .82rem; }
+.lines th, .lines td { padding: 2px 7px; }
+.lines thead th { font-size: .68rem; }
+.lines tbody td { border: 0; }
+.lines .tot { font-weight: 700; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); overflow-x: auto; }
+.tabs span { padding: 8px 12px; font-size: .9rem; color: var(--ink-2); white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs span.on { color: var(--ink); font-weight: 600; border-color: var(--ink); }
+.tabs span.new::after { content: "new"; font-size: .62rem; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin-left: 5px; vertical-align: 2px; }
+
+/* Paired bars */
+.legendrow { display: flex; justify-content: space-between; align-items: center; font-size: .85rem; }
+.pairs { display: flex; flex-direction: column; gap: 14px; }
+.pair { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; row-gap: 6px; }
+.pair .v { font: 700 1.5rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.pair .v.r { text-align: right; }
+.pair .lbl { font-size: .85rem; font-weight: 600; text-align: center; padding-inline: 8px; }
+.pair .bar { grid-column: 1 / -1; display: flex; gap: 3px; height: 8px; }
+.pair .bar i { display: block; height: 100%; border-radius: 2px; }
+.pair .bar .a { background: repeating-linear-gradient(135deg, var(--away) 0 2px, transparent 2px 4px); box-shadow: inset 0 0 0 1px var(--away); }
+.pair .bar .h { background: var(--home); }
+
+/* Grouped table */
+.grp td:first-child { padding-left: 26px; color: var(--ink-2); }
+.grp tr.head td { font-weight: 600; color: var(--ink); padding-left: 10px; background: var(--surface-2); }
+.grp tr.head td:not(:first-child) { color: var(--ink); }
+.pos { color: var(--epa-pos); }
+.neg { color: var(--epa-neg); }
+
+/* Box score */
+.box { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 24px; }
+.box h3 { display: flex; gap: 8px; align-items: center; font-size: 1.1rem; margin-bottom: 6px; }
+.box td.name b { font-weight: 600; }
+.box td.name span { color: var(--ink-3); font-size: .8rem; margin-left: 4px; }
+.box tr.total td { font-weight: 700; border-top: 1px solid var(--rule); }
+.box .lead-cell { font-weight: 700; }
+
+/* Drives */
+.quarter { font: 600 .72rem/1 var(--body); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); padding: 14px 0 6px; border-bottom: 1px solid var(--rule); }
+.drive { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 8px; border-bottom: 1px solid var(--grid); border-radius: 6px; transition: background .3s; }
+.drive.hl { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.drive .who { font: 700 1rem/1 var(--display); text-align: center; }
+.drive .res { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.drive .res b { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.drive .res small { color: var(--ink-3); font-size: .8rem; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.badge-bp { font-size: .7rem; font-weight: 600; letter-spacing: .04em; color: var(--accent); border: 1px solid currentColor; border-radius: 999px; padding: 0 6px; }
+.badge-inj { font-size: .7rem; font-weight: 600; letter-spacing: .02em; color: var(--ink-2); border: 1px dashed currentColor; border-radius: 999px; padding: 0 6px; white-space: nowrap; }
+.badge-inj::before { content: "✚ "; }
+.drive .res b { flex-wrap: wrap; }
+.drive .sc { font: 600 1rem/1 var(--display); font-variant-numeric: tabular-nums; text-align: right; color: var(--ink-2); }
+.drive .sc em { font-style: normal; color: var(--ink); }
+.c-td { background: var(--r-td); } .c-fg { background: var(--r-fg); } .c-punt { background: var(--r-punt); }
+.c-to { background: var(--r-to); } .c-downs { background: var(--r-downs); } .c-end { background: var(--r-end); }
+
+/* Big plays chart */
+.chartwrap { overflow-x: auto; min-width: 0; }
+svg.bp { width: 100%; min-width: 560px; height: auto; display: block; font-family: var(--body); }
+svg.bp .ez { fill: var(--surface-2); stroke: var(--rule); }
+svg.bp .eztxt { fill: var(--ink-3); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+svg.bp .grid { stroke: var(--grid); stroke-width: 1; }
+svg.bp .qline { stroke: var(--rule); stroke-width: 1; stroke-dasharray: 3 4; }
+svg.bp .tick { fill: var(--ink-3); font-size: 10px; }
+svg.bp .qlbl { fill: var(--ink-2); font-size: 11px; font-weight: 600; }
+svg.bp .empty { fill: var(--ink-3); font-size: 11px; font-style: italic; }
+svg.bp .play { cursor: pointer; }
+svg.bp .play .col { stroke-width: 1.5; transition: transform .15s; transform-box: fill-box; transform-origin: center; }
+svg.bp .play:hover .col, svg.bp .play:focus-visible .col { transform: scaleX(1.35); }
+svg.bp .play .start { fill: var(--surface); stroke-width: 2; }
+svg.bp .play .end { stroke: var(--surface); stroke-width: 1.5; }
+svg.bp .home .col { fill: var(--home); stroke: var(--home); }
+svg.bp .home .start { stroke: var(--home); }
+svg.bp .home .end { fill: var(--home); }
+svg.bp .away .col { fill: url(#hatchAway); stroke: var(--away); }
+svg.bp .away .start { stroke: var(--away); }
+svg.bp .away .end { fill: var(--away); }
+svg.bp .hatchline { stroke: var(--away); stroke-width: 2; }
+svg.bp .plbl tspan.r { fill: var(--ink-2); font-weight: 500; }
+svg.bp .plbl { fill: var(--ink); font-size: 10.5px; font-weight: 600; }
+svg.bp .plbl tspan.y { fill: var(--ink-3); font-weight: 500; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: .85rem; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+.cols2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+.list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; max-width: 70ch; }
+.list li::marker { color: var(--ink-3); }
+.decisions td { white-space: normal; text-align: left; vertical-align: top; }
+.decisions td:first-child { font-weight: 600; width: 32%; }
+/* Notes */
+.strip4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+.strip4 > div { background: var(--surface); padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.strip4 .k { font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.strip4 .v { font: 700 1.35rem/1.15 var(--display); }
+.strip4 .s { font-size: .82rem; color: var(--ink-2); }
+.tag { display: inline-block; font-size: .68rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; border: 1px solid var(--rule); border-radius: 999px; padding: 1px 7px; color: var(--ink-2); vertical-align: 2px; }
+.inj { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+.inj h4 { margin: 0 0 4px; font: 700 1.05rem/1.2 var(--display); text-transform: uppercase; letter-spacing: .03em; display: flex; align-items: center; gap: 8px; }
+.inj .count { font-size: .82rem; color: var(--ink-2); margin-bottom: 8px; }
+.inj .count b { color: var(--ink); }
+.st { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: .8rem; }
+.st i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--ink); flex: none; }
+.st.out i { background: var(--ink); }
+.st.dbt i { background: linear-gradient(90deg, var(--ink) 75%, transparent 75%); }
+.st.q i { background: linear-gradient(90deg, var(--ink) 50%, transparent 50%); }
+.ingame-flag { font-size: .72rem; color: var(--accent); font-weight: 600; white-space: nowrap; }
+.more { font-size: .82rem; color: var(--accent); }
+.tl { display: flex; flex-direction: column; gap: 6px; }
+.tl .axis, .tl .lane { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 8px; }
+.tl .track { position: relative; height: 44px; border-left: 1px solid var(--rule); background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), var(--rule) calc(25% - 1px) 25%); }
+.tl .axis .track { height: 18px; background: none; border: 0; }
+.tl .axis span { position: absolute; top: 0; transform: translateX(-50%); font-size: .72rem; font-weight: 600; color: var(--ink-2); }
+.tl .who { font: 700 .95rem/1 var(--display); }
+.ev { position: absolute; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; cursor: pointer; border: 0; background: none; padding: 0; color: inherit; }
+.ev i { width: 12px; height: 12px; border-radius: 50%; display: block; border: 2px solid var(--surface); box-sizing: content-box; }
+.ev.home i { background: var(--home); }
+.ev.away i { background: repeating-linear-gradient(135deg, var(--away) 0 2px, var(--surface) 2px 4px); box-shadow: 0 0 0 1.5px var(--away); }
+.ev small { position: absolute; top: -17px; left: 50%; transform: translateX(-50%); font-size: .72rem; font-weight: 600; white-space: nowrap; }
+.back { position: absolute; top: 50%; height: 3px; transform: translateY(-50%); border-radius: 2px; }
+.back.home { background: var(--home); opacity: .45; }
+.back::after { content: "back"; position: absolute; right: -2px; top: 7px; font-size: .66rem; color: var(--ink-3); }
+.odd-rows { display: flex; flex-direction: column; gap: 16px; }
+.odd-row { display: grid; grid-template-columns: 120px minmax(0, 1fr) 150px; gap: 14px; align-items: center; }
+.odd-row .nm b { display: block; font-weight: 600; }
+.odd-row .nm small { color: var(--ink-3); font-size: .78rem; }
+.dumb { position: relative; height: 34px; }
+.dumb .base { position: absolute; left: 0; right: 0; top: 17px; height: 1px; background: var(--rule); }
+.dumb .zero { position: absolute; top: 6px; bottom: 6px; width: 1px; background: var(--ink-3); }
+.dumb .zero small { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); font-size: .64rem; color: var(--ink-3); white-space: nowrap; }
+.dumb .seg { position: absolute; top: 16px; height: 3px; background: var(--ink-2); }
+.dumb .o, .dumb .c { position: absolute; top: 17px; width: 12px; height: 12px; border-radius: 50%; transform: translate(-50%, -50%); }
+.dumb .o { background: var(--surface); border: 2px solid var(--ink-2); }
+.dumb .c { background: var(--ink); }
+.dumb .o small, .dumb .c small { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); font-size: .72rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dumb .c small { font-weight: 700; }
+.wx { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 20px; align-items: center; }
+.wx .big { font: 700 1.6rem/1.15 var(--display); }
+svg.temp { width: 100%; height: auto; display: block; }
+svg.temp .ln { fill: none; stroke: var(--ink); stroke-width: 2; }
+svg.temp .pt { fill: var(--ink); }
+svg.temp .lbl { fill: var(--ink); font-size: 12px; font-weight: 600; font-family: var(--body); }
+svg.temp .ax { fill: var(--ink-3); font-size: 10px; font-family: var(--body); }
+svg.temp .gl { stroke: var(--grid); }
+.states th, .states td { white-space: normal; text-align: left; vertical-align: top; font-size: .85rem; }
+.states td:first-child { font-weight: 600; }
+@media (max-width: 600px) { .odd-row { grid-template-columns: minmax(0, 1fr); gap: 6px; } .wx { grid-template-columns: minmax(0, 1fr); } }
+/* Scoreboard */
+.weeks { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+.weeks .strip { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 2px; min-width: 0; }
+.weeks .wk { flex: 1 0 104px; scroll-snap-align: center; text-align: center; padding: 8px 4px; border-radius: 8px; color: var(--ink-3); border: 0; background: transparent; cursor: pointer; }
+.weeks .wk b { display: block; font: 600 .95rem/1.2 var(--display); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
+.weeks .wk small { font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; }
+.weeks .wk.on { background: var(--surface-2); box-shadow: inset 0 -2px 0 var(--ink); }
+.weeks .wk.on b { color: var(--ink); }
+.iconbtn { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink-2); display: grid; place-items: center; cursor: pointer; }
+.day { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+.day h3 { text-transform: none; font-size: 1.2rem; letter-spacing: 0; }
+.gcard { display: grid; grid-template-columns: minmax(230px, 1.2fr) minmax(170px, .9fr) minmax(230px, 1.3fr) auto; gap: 20px; padding-block: 16px; border-bottom: 1px solid var(--grid); align-items: start; }
+.gcard:last-child { border-bottom: 0; }
+.gcard > * { min-width: 0; }
+.gstate { font: 700 .75rem/1 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--ink); display: flex; justify-content: space-between; margin-bottom: 8px; }
+.gstate span.q { display: flex; gap: 0; color: var(--ink-3); }
+.gstate span.q i { font-style: normal; width: 20px; text-align: center; }
+.gstate span.q i.t { width: 30px; }
+.trow { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding-block: 5px; }
+.trow .nm { display: flex; flex-direction: column; min-width: 0; }
+.trow .nm b { font-weight: 600; font-size: 1rem; }
+.trow .nm small { color: var(--ink-3); font-size: .78rem; }
+.trow .ls { display: flex; font-variant-numeric: tabular-nums; font-size: .85rem; color: var(--ink-2); }
+.trow .ls i { font-style: normal; width: 20px; text-align: center; }
+.trow .ls i.t { width: 30px; font: 700 1.25rem/1 var(--display); color: var(--ink); text-align: right; }
+.trow.lose .ls i.t, .trow.lose .nm b { color: var(--ink-3); }
+.trow .win { font-size: .7rem; color: var(--ink); margin-left: 4px; }
+.odds { display: flex; flex-direction: column; gap: 8px; font-size: .85rem; }
+.odds .meta { color: var(--ink-2); line-height: 1.4; }
+.odds .meta b { color: var(--ink); font-weight: 600; display: block; }
+.oddsbox { border: 1px solid var(--rule); background: var(--surface-2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; font-variant-numeric: tabular-nums; }
+.oddsbox .k { color: var(--ink-3); font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; }
+.oddsbox .line { display: flex; justify-content: space-between; gap: 8px; }
+.oddsbox .line b { font-weight: 600; }
+.res-chip { font-size: .72rem; font-weight: 600; border: 1px solid var(--rule); border-radius: 999px; padding: 0 7px; color: var(--ink-2); white-space: nowrap; }
+.leaders { display: flex; flex-direction: column; gap: 8px; font-size: .82rem; }
+.leaders .ld { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px; }
+.leaders .ld > span { color: var(--ink-3); font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; padding-top: 2px; }
+.leaders .ld b { font-weight: 600; }
+.leaders .ld small { color: var(--ink-3); }
+.leaders .ld div div { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.leaders .cap { font-size: .7rem; color: var(--ink-3); letter-spacing: .06em; text-transform: uppercase; }
+.acts { display: flex; flex-direction: column; gap: 8px; }
+.acts a { text-decoration: none; text-align: center; font-size: .85rem; font-weight: 600; color: var(--accent); border: 1px solid var(--rule); border-radius: 999px; padding: 6px 16px; white-space: nowrap; }
+@media (max-width: 760px) {
+  .gcard { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .acts { flex-direction: row; }
+  .acts a { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .drive { transition: none; } }
+@media (max-width: 520px) { .score .pts { font-size: 2rem; } .lines { display: none; } .score { grid-template-columns: 1fr auto 1fr; } }
+</style>
+
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:16px">
+    <div class="topbar">
+      <span class="eyebrow">quarta_para_dois · design proposal · DAL @ GB, 2026 week 6</span>
+      <div class="themes" role="group" aria-label="Preview theme">
+        <button type="button" data-t="system" aria-pressed="true">System</button>
+        <button type="button" data-t="light" aria-pressed="false">Light</button>
+        <button type="button" data-t="dark" aria-pressed="false">Dark</button>
+      </div>
+    </div>
+    <h1>Game Page Redesign</h1>
+    <p class="lead">The game page should answer the Wednesday questions in three seconds each: who won and how, which team moved the ball, who made the plays, and where the game broke open. This proposal cuts the radar and Recharts panels, colors each team with its own colors (checked for contrast in both themes), adds a box score and a Big Plays field chart, and keeps the drive-result colors and EPA you already like.</p>
+    <p class="small">Every number on this page is real data for DAL @ GB (Oct 18, 2026, GB won 23–13), taken from ESPN and our own API. Switch the theme above to check the dark mode.</p>
+  </header>
+
+  <section>
+    <span class="eyebrow">Ground rules</span>
+    <h2>What we take from the article</h2>
+    <p class="muted">From <a href="https://brainy.ink/paper/data-visualization-for-designers">Data visualization for designers</a>. Each rule names where it lands on this page.</p>
+    <div class="rules">
+      <div class="rule"><b>Match the chart to the question</b><span>Two-team comparison → split bar. Many stats → a table. "Where did it happen" → field chart. No radar.</span></div>
+      <div class="rule"><b>Bars start at zero</b><span>Every split bar is proportional to the real values. The current charts use <code>domain: auto</code>.</span></div>
+      <div class="rule"><b>Never color alone</b><span>The away team is always hatched, and every value sits next to its team label. Drive results carry a word, EPA carries a sign.</span></div>
+      <div class="rule"><b>Six colors at most per view</b><span>A view uses either the two team colors or the six result colors, never both. The Big Plays chart uses team colors, and the drive list uses result colors.</span></div>
+      <div class="rule"><b>Direct labels, no legends</b><span>Values sit at the bar ends and player names at the play ends, so the eye doesn't have to check a key.</span></div>
+      <div class="rule"><b>Data loud, chrome quiet</b><span>Gridlines and axis text are muted, and numbers are full strength in tabular figures.</span></div>
+      <div class="rule"><b>Sort rankings</b><span>Box score rows are sorted by yards or tackles, and team totals sit at the bottom.</span></div>
+      <div class="rule"><b>A dark palette that's designed, not inverted</b><span>Team colors switch to their alternates when the primary fails 3:1 on the dark background.</span></div>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">1 · Color</span>
+    <h2>Team colors, checked against the background</h2>
+    <p class="muted">ESPN's game summary gives each team a primary and an alternate color. The page uses the primary unless it contrasts less than 3:1 with the background (the WCAG minimum for graphics), and then it uses the alternate. Here's the check for this game:</p>
+    <div class="mock">
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Team · color</th><th>Hex</th><th>On light <span class="small">#ffffff</span></th><th>On dark <span class="small">#15181e</span></th></tr></thead>
+          <tbody>
+            <tr><td>GB primary</td><td><span class="hex"><i class="sw" style="background:#204e32"></i>#204e32</span></td><td class="pass">9.6 · use</td><td class="fail">1.9 · fails</td></tr>
+            <tr><td>GB alternate</td><td><span class="hex"><i class="sw" style="background:#ffb612"></i>#ffb612</span></td><td class="fail">1.8</td><td class="pass">10.1 · use</td></tr>
+            <tr><td>DAL primary</td><td><span class="hex"><i class="sw" style="background:#002a5c"></i>#002a5c</span></td><td class="pass">14.1 · use</td><td class="fail">1.3 · fails</td></tr>
+            <tr><td>DAL alternate</td><td><span class="hex"><i class="sw" style="background:#b0b7bc"></i>#b0b7bc</span></td><td class="fail">2.0</td><td class="pass">8.8 · use</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="why">
+        <div><b>Light: green vs navy</b>The two colors are close in brightness (1.5:1), so in grayscale they'd blur. The hatch on the away team keeps them apart.</div>
+        <div><b>Dark: gold vs silver</b>Both alternates pass. Without the rule, DAL navy would almost disappear into the page.</div>
+        <div><b>When both teams' colors clash</b>For KC red vs ARI red, or DAL vs NE navy, the away team switches to its alternate. If that still fails, its color is lightened (dark mode) or darkened (light mode) until it reaches 3:1.</div>
+      </div>
+      <div class="legendrow"><span class="chip"><i class="sw sw-away"></i><span class="team t-away">DAL · away, hatched</span></span><span class="chip"><span class="team t-home">GB · home, solid</span><i class="sw sw-home"></i></span></div>
+    </div>
+    <div class="cols2">
+      <div class="mock">
+        <h3>Drive results (kept)</h3>
+        <p class="small">These colors are fixed and never come from a team. Each is always paired with the word.</p>
+        <div class="legend" style="flex-direction:column;gap:8px">
+          <span><i class="dot c-td"></i>Touchdown</span><span><i class="dot c-fg"></i>Field goal</span><span><i class="dot c-to"></i>Turnover (INT, fumble)</span><span><i class="dot c-downs"></i>Turnover on downs</span><span><i class="dot c-punt"></i>Punt</span><span><i class="dot c-end"></i>End of half / game</span>
+        </div>
+      </div>
+      <div class="mock">
+        <h3>EPA (kept)</h3>
+        <p class="small">Green and red alone fail for about 8% of men. The sign already carries the meaning, so the color is a second cue, not the only one.</p>
+        <table><tbody>
+          <tr><td>J.Love deep middle to C.Watson, 27 yds</td><td class="pos">+2.1</td></tr>
+          <tr><td>D.Prescott to C.Lamb, intercepted</td><td class="neg">−4.6</td></tr>
+          <tr><td>Kneel</td><td class="muted">0.0</td></tr>
+        </tbody></table>
+        <p class="small">The EPA figures in this card are examples of the format, not this game's values.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">2 · Structure</span>
+    <h2>Header and tabs</h2>
+    <p class="muted">The score and quarter-by-quarter line live in the header, so every tab answers "what happened" before you click anything. Stats are split into what you scan (Team Stats), who did it (Box Score), and how it unfolded (Play-by-Play).</p>
+    <div class="mock">
+      <div class="score">
+        <div class="side"><span class="sw sw-away" style="width:28px;height:28px"></span><div><div class="abbr t-away">DAL</div><div class="rec">2-4 · 1-2 away</div></div><span class="pts lose num">13</span></div>
+        <div class="tablewrap">
+          <table class="lines">
+            <thead><tr><th>Final</th><th>1</th><th>2</th><th>3</th><th>4</th><th>T</th></tr></thead>
+            <tbody>
+              <tr><td class="team t-away">DAL</td><td>0</td><td>0</td><td>7</td><td>6</td><td class="tot">13</td></tr>
+              <tr><td class="team t-home">GB</td><td>7</td><td>10</td><td>3</td><td>3</td><td class="tot">23</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="side right"><span class="pts num">23</span><div><div class="abbr t-home">GB</div><div class="rec">4-2 · 2-1 home</div></div><span class="sw sw-home" style="width:28px;height:28px"></span></div>
+      </div>
+      <div class="tabs" aria-hidden="true"><span>Summary</span><span class="new">Box Score</span><span class="on">Play-by-Play</span><span>Team Stats</span><span>Notes</span></div>
+      <p class="small">The losing score is muted and the winner stays full strength, so the outcome reads without any added color. Team records and the line score come from the ESPN summary the Notes tab already loads.</p>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">3 · Team Stats</span>
+    <h2>Seven bars, then the full table</h2>
+    <p class="muted">The bars answer "who controlled the game?" at a glance. Each one is a split of the two teams' combined total, starting at zero on both edges. Values sit at the bar ends, with no axis and no legend.</p>
+    <div class="mock" id="teamstats">
+      <div class="legendrow"><span class="chip"><i class="sw sw-away"></i><span class="team t-away">DAL</span></span><span class="eyebrow">Team stats</span><span class="chip"><span class="team t-home">GB</span><i class="sw sw-home"></i></span></div>
+      <div class="pairs" id="pairs"></div>
+      <p class="small">Turnovers and penalties: fewer is better, but the bar still shows the raw values, and nothing gets tinted as the winner. 3rd and 4th down bars use the conversion rate, and the label shows made/attempts.</p>
+    </div>
+
+    <div class="mock">
+      <div class="mock-label"><h3>Full team stats</h3><span class="small">Grouped like ESPN, with numbers right-aligned</span></div>
+      <div class="tablewrap">
+        <table class="grp">
+          <thead><tr><th></th><th><span class="team t-away">DAL</span></th><th><span class="team t-home">GB</span></th></tr></thead>
+          <tbody>
+            <tr class="head"><td>1st Downs</td><td>24</td><td>20</td></tr>
+            <tr><td>Passing</td><td>16</td><td>13</td></tr>
+            <tr><td>Rushing</td><td>4</td><td>4</td></tr>
+            <tr><td>From penalties</td><td>4</td><td>3</td></tr>
+            <tr><td>3rd down</td><td>5-13</td><td>11-18</td></tr>
+            <tr><td>4th down</td><td>2-4</td><td>1-1</td></tr>
+            <tr class="head"><td>Total Yards</td><td>303</td><td>318</td></tr>
+            <tr><td>Plays</td><td>70</td><td>70</td></tr>
+            <tr><td>Yards per play</td><td>4.3</td><td>4.5</td></tr>
+            <tr><td>Drives</td><td>10</td><td>10</td></tr>
+            <tr class="head"><td>Passing</td><td>255</td><td>261</td></tr>
+            <tr><td>Comp/Att</td><td>34/54</td><td>23/41</td></tr>
+            <tr><td>Yards per pass</td><td>4.6</td><td>5.9</td></tr>
+            <tr><td>Interceptions thrown</td><td>2</td><td>1</td></tr>
+            <tr><td>Sacks–yards lost</td><td>1-3</td><td>3-15</td></tr>
+            <tr class="head"><td>Rushing</td><td>48</td><td>57</td></tr>
+            <tr><td>Attempts</td><td>15</td><td>26</td></tr>
+            <tr><td>Yards per rush</td><td>3.2</td><td>2.2</td></tr>
+            <tr class="head"><td>Red Zone (made-att)</td><td>2-4</td><td>2-4</td></tr>
+            <tr class="head"><td>Penalties</td><td>11-108</td><td>11-96</td></tr>
+            <tr class="head"><td>Turnovers</td><td>2</td><td>1</td></tr>
+            <tr><td>Fumbles lost</td><td>0</td><td>0</td></tr>
+            <tr><td>Interceptions thrown</td><td>2</td><td>1</td></tr>
+            <tr class="head"><td>Possession</td><td>29:09</td><td>30:51</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="mock">
+      <div class="mock-label"><h3>Efficiency</h3><span class="small">Our numbers, from nflverse play-by-play</span></div>
+      <div class="tablewrap">
+        <table class="grp">
+          <thead><tr><th>Offense</th><th><span class="team t-away">DAL</span></th><th><span class="team t-home">GB</span></th></tr></thead>
+          <tbody>
+            <tr><td>EPA per play</td><td class="neg">−0.10</td><td class="pos">+0.02</td></tr>
+            <tr><td>Success rate</td><td>45%</td><td>38%</td></tr>
+            <tr><td>Pass EPA (total)</td><td class="neg">−6.9</td><td class="pos">+3.3</td></tr>
+            <tr><td>Rush EPA (total)</td><td class="neg">−0.1</td><td class="neg">−1.9</td></tr>
+            <tr><td>Explosive plays <span class="small">20+ pass, 10+ run</span></td><td>1</td><td>6</td></tr>
+            <tr><td>Red zone TD rate</td><td>2 of 4</td><td>2 of 4</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">This explains the game better than the box score alone. Dallas was more efficient play to play (45% success), but its two interceptions sank its passing EPA. Green Bay won on six explosive plays to Dallas's one.</p>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">4 · Box Score · new tab</span>
+    <h2>Who made the plays</h2>
+    <p class="muted">One table per category, with the two teams side by side on desktop and stacked on a phone. Rows are sorted by yards (rushing, receiving) or tackles (defense). The column leader is bold, team totals close each table, and numbers line up in tabular figures. Each passing, rushing and receiving table ends with <b>EPA</b>: the expected points the player added on his plays, with a sign, from our nflverse play-by-play.</p>
+    <div class="mock">
+      <div class="box">
+        <div><h3><i class="sw sw-away"></i><span class="t-away">Dallas</span> Passing</h3>
+          <div class="tablewrap"><table><thead><tr><th></th><th>C/ATT</th><th>YDS</th><th>AVG</th><th>TD</th><th>INT</th><th>SACKS</th><th>RTG</th><th>EPA</th></tr></thead><tbody>
+            <tr><td class="name"><b>Dak Prescott</b><span>#4</span></td><td>34/54</td><td>258</td><td>4.8</td><td>1</td><td>2</td><td>1-3</td><td>65.2</td><td class="neg">−6.9</td></tr>
+            <tr class="total"><td>Team</td><td>34/54</td><td>255</td><td>4.8</td><td>1</td><td>2</td><td>1-3</td><td>65.2</td><td class="neg">−6.9</td></tr>
+          </tbody></table></div></div>
+        <div><h3><i class="sw sw-home"></i><span class="t-home">Green Bay</span> Passing</h3>
+          <div class="tablewrap"><table><thead><tr><th></th><th>C/ATT</th><th>YDS</th><th>AVG</th><th>TD</th><th>INT</th><th>SACKS</th><th>RTG</th><th>EPA</th></tr></thead><tbody>
+            <tr><td class="name"><b>Jordan Love</b><span>#10</span></td><td>23/41</td><td>276</td><td>6.7</td><td>1</td><td>1</td><td>3-15</td><td>74.8</td><td class="pos">+3.3</td></tr>
+            <tr class="total"><td>Team</td><td>23/41</td><td>261</td><td>6.7</td><td>1</td><td>1</td><td>3-15</td><td>74.8</td><td class="pos">+3.3</td></tr>
+          </tbody></table></div></div>
+        <div><h3><i class="sw sw-away"></i><span class="t-away">Dallas</span> Rushing</h3>
+          <div class="tablewrap"><table><thead><tr><th></th><th>CAR</th><th>YDS</th><th>AVG</th><th>TD</th><th>LONG</th><th>EPA</th></tr></thead><tbody>
+            <tr><td class="name"><b>Javonte Williams</b><span>#33</span></td><td class="lead-cell">11</td><td class="lead-cell">41</td><td class="lead-cell">3.7</td><td class="lead-cell">1</td><td class="lead-cell">8</td><td class="pos lead-cell">+2.0</td></tr>
+            <tr><td class="name"><b>Dak Prescott</b><span>#4</span></td><td>2</td><td>7</td><td>3.5</td><td>0</td><td>7</td><td class="neg">−1.0</td></tr>
+            <tr><td class="name"><b>Tyler Goodson</b><span>#32</span></td><td>2</td><td>0</td><td>0.0</td><td>0</td><td>2</td><td class="neg">−1.1</td></tr>
+            <tr class="total"><td>Team</td><td>15</td><td>48</td><td>3.2</td><td>1</td><td>8</td><td class="neg">−0.1</td></tr>
+          </tbody></table></div></div>
+        <div><h3><i class="sw sw-home"></i><span class="t-home">Green Bay</span> Rushing</h3>
+          <div class="tablewrap"><table><thead><tr><th></th><th>CAR</th><th>YDS</th><th>AVG</th><th>TD</th><th>LONG</th><th>EPA</th></tr></thead><tbody>
+            <tr><td class="name"><b>Pierre Strong Jr.</b><span>#22</span></td><td class="lead-cell">11</td><td class="lead-cell">28</td><td>2.5</td><td>0</td><td>6</td><td class="neg">−0.9</td></tr>
+            <tr><td class="name"><b>Jordan Love</b><span>#10</span></td><td>4</td><td>12</td><td>3.0</td><td class="lead-cell">1</td><td class="lead-cell">13</td><td class="pos lead-cell">+2.7</td></tr>
+            <tr><td class="name"><b>MarShawn Lloyd</b><span>#32</span></td><td>8</td><td>10</td><td>1.3</td><td>0</td><td>4</td><td class="neg">−2.9</td></tr>
+            <tr><td class="name"><b>Savion Williams</b><span>#83</span></td><td>2</td><td>9</td><td class="lead-cell">4.5</td><td>0</td><td>5</td><td class="neg">−0.2</td></tr>
+            <tr><td class="name"><b>Kaleb Johnson</b><span>#26</span></td><td>1</td><td>−2</td><td>−2.0</td><td>0</td><td>−2</td><td class="neg">−0.6</td></tr>
+            <tr class="total"><td>Team</td><td>26</td><td>57</td><td>2.2</td><td>1</td><td>13</td><td class="neg">−1.9</td></tr>
+          </tbody></table></div></div>
+        <div><h3><i class="sw sw-away"></i><span class="t-away">Dallas</span> Receiving</h3>
+          <div class="tablewrap"><table><thead><tr><th></th><th>REC</th><th>TGT</th><th>YDS</th><th>AVG</th><th>TD</th><th>LONG</th><th>EPA</th></tr></thead><tbody>
+            <tr><td class="name"><b>George Pickens</b><span>#3</span></td><td>6</td><td>11</td><td class="lead-cell">73</td><td class="lead-cell">12.2</td><td>0</td><td class="lead-cell">21</td><td class="pos lead-cell">+3.8</td></tr>
+            <tr><td class="name"><b>CeeDee Lamb</b><span>#88</span></td><td class="lead-cell">9</td><td class="lead-cell">18</td><td>70</td><td>7.8</td><td>0</td><td>17</td><td class="neg">−12.4</td></tr>
+            <tr><td class="name"><b>Ryan Flournoy</b><span>#19</span></td><td>7</td><td>9</td><td>40</td><td>5.7</td><td class="lead-cell">1</td><td>11</td><td class="pos">+3.5</td></tr>
+            <tr><td class="name"><b>Brevyn Spann-Ford</b><span>#89</span></td><td>4</td><td>5</td><td>35</td><td>8.8</td><td>0</td><td>13</td><td class="pos">+1.4</td></tr>
+            <tr><td class="name"><b>Jake Ferguson</b><span>#87</span></td><td>2</td><td>3</td><td>13</td><td>6.5</td><td>0</td><td>7</td><td class="neg">−0.4</td></tr>
+            <tr class="total"><td>Team <span class="small">(+3 more)</span></td><td>34</td><td>54</td><td>258</td><td>7.6</td><td>1</td><td>21</td><td class="neg">−6.1</td></tr>
+          </tbody></table></div></div>
+        <div><h3><i class="sw sw-home"></i><span class="t-home">Green Bay</span> Receiving</h3>
+          <div class="tablewrap"><table><thead><tr><th></th><th>REC</th><th>TGT</th><th>YDS</th><th>AVG</th><th>TD</th><th>LONG</th><th>EPA</th></tr></thead><tbody>
+            <tr><td class="name"><b>Matthew Golden</b><span>#0</span></td><td class="lead-cell">6</td><td class="lead-cell">13</td><td class="lead-cell">104</td><td>17.3</td><td class="lead-cell">1</td><td class="lead-cell">37</td><td class="pos">+1.6</td></tr>
+            <tr><td class="name"><b>Christian Watson</b><span>#9</span></td><td>3</td><td>8</td><td>64</td><td class="lead-cell">21.3</td><td>0</td><td>28</td><td class="pos">+2.5</td></tr>
+            <tr><td class="name"><b>Pierre Strong Jr.</b><span>#22</span></td><td>5</td><td>6</td><td>39</td><td>7.8</td><td>0</td><td>14</td><td class="pos lead-cell">+2.8</td></tr>
+            <tr><td class="name"><b>Tucker Kraft</b><span>#85</span></td><td>5</td><td>8</td><td>37</td><td>7.4</td><td>0</td><td>14</td><td class="pos">+0.2</td></tr>
+            <tr><td class="name"><b>Savion Williams</b><span>#83</span></td><td>4</td><td>4</td><td>32</td><td>8.0</td><td>0</td><td>15</td><td class="pos">+1.3</td></tr>
+            <tr class="total"><td>Team <span class="small">(+1 more)</span></td><td>23</td><td>40</td><td>276</td><td>12.0</td><td>1</td><td>37</td><td class="pos">+7.7</td></tr>
+          </tbody></table></div></div>
+        <div><h3><i class="sw sw-away"></i><span class="t-away">Dallas</span> Defense</h3>
+          <div class="tablewrap"><table><thead><tr><th></th><th>TOT</th><th>SOLO</th><th>SACKS</th><th>TFL</th><th>PD</th><th>INT</th></tr></thead><tbody>
+            <tr><td class="name"><b>Caleb Downs</b><span>#13</span></td><td class="lead-cell">12</td><td class="lead-cell">6</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+            <tr><td class="name"><b>Markquese Bell</b><span>#14</span></td><td>5</td><td>4</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+            <tr><td class="name"><b>Shemar James</b><span>#50</span></td><td>5</td><td>4</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+            <tr><td class="name"><b>Dee Winters</b><span>#53</span></td><td colspan="5" class="small" style="text-align:right">…</td><td class="lead-cell">1</td></tr>
+            <tr class="total"><td>Team</td><td>62</td><td>40</td><td>3</td><td>7</td><td>8</td><td>1</td></tr>
+          </tbody></table></div></div>
+        <div><h3><i class="sw sw-home"></i><span class="t-home">Green Bay</span> Defense</h3>
+          <div class="tablewrap"><table><thead><tr><th></th><th>TOT</th><th>SOLO</th><th>SACKS</th><th>TFL</th><th>PD</th><th>INT</th></tr></thead><tbody>
+            <tr><td class="name"><b>Keisean Nixon</b><span>#25</span></td><td class="lead-cell">8</td><td class="lead-cell">8</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+            <tr><td class="name"><b>Evan Williams</b><span>#33</span></td><td>6</td><td>5</td><td>0</td><td>0</td><td>1</td><td class="lead-cell">1</td></tr>
+            <tr><td class="name"><b>Javon Bullard</b><span>#7</span></td><td>6</td><td>4</td><td>0</td><td>0</td><td class="lead-cell">3</td><td>0</td></tr>
+            <tr><td class="name"><b>Brandon Cisse</b><span>#2</span></td><td>4</td><td>4</td><td>0</td><td>0</td><td>2</td><td class="lead-cell">1</td></tr>
+            <tr class="total"><td>Team</td><td>64</td><td>49</td><td>1</td><td>3</td><td>8</td><td>2</td></tr>
+          </tbody></table></div></div>
+      </div>
+      <p class="note">Why EPA earns a column: CeeDee Lamb led Dallas with 18 targets and 9 catches but cost them <b>12.4 expected points</b>, including an interception thrown his way. George Pickens, on fewer targets, added +3.8. Yards alone would rank Lamb second. EPA shows he was where the Dallas drives died.</p>
+      <p class="small">How EPA is counted: passing is every dropback, including sacks. Rushing is designed runs. Receiving is every target, so incompletions and interceptions count against the receiver. A team row is the sum of its players, so the receiving total (−6.1) doesn't equal passing (−6.9). Sacks have no receiver, and defense has no EPA column, because nflverse doesn't credit EPA to individual defenders.</p>
+      <p class="small">Also in the tab: kicking (GB: Trey Smack 3/3 FG, long 44, 11 pts), punting and returns. Every category ESPN returns is shown, with long lists cut to the top 5 behind a "Show all" toggle. Interceptions fold into Defense as a column.</p>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">5 · Play-by-Play</span>
+    <h2>Big Plays on the field</h2>
+    <p class="muted">Each column is one play of 20+ yards passing or 10+ yards rushing, drawn from where it started to where it ended, at the moment it happened. Each team gets its own color: Green Bay is solid, Dallas is hatched, and direction backs it up, because GB attacks up toward the Dallas end zone and DAL attacks down. Each label names the player, the yards and whether it was a pass or a run, e.g. “GB Golden 37 pass” or “GB Love 13 run”. A quarter with no big plays stays as an empty slot. Click a column to open its drive below.</p>
+    <div class="mock">
+      <div class="mock-label"><div class="tabs" aria-hidden="true" style="border:0"><span>Drives</span><span class="on">Big Plays</span></div><span class="small">7 big plays · GB 6 · DAL 1</span></div>
+      <div class="chartwrap">
+        <svg class="bp" viewBox="0 0 660 380" role="img" aria-labelledby="bpTitle bpDesc">
+          <title id="bpTitle">Big plays, DAL at GB</title>
+          <desc id="bpDesc">Seven big plays. Green Bay: six, in quarters 1, 2 and 4. Dallas: one, in quarter 4. No big plays in quarter 3.</desc>
+          <defs><pattern id="hatchAway" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="hatchline" x1="0" y1="0" x2="0" y2="5"/></pattern></defs>
+          <g id="bpGrid"></g>
+          <g id="bpPlays"></g>
+        </svg>
+      </div>
+      <div class="legend"><span class="chip"><i class="sw sw-away"></i><span class="team t-away">DAL</span> hatched, attacks ↓</span><span class="chip"><i class="sw sw-home"></i><span class="team t-home">GB</span> solid, attacks ↑</span><span>○ start · ● end · label: player, yards, pass or run</span></div>
+    </div>
+
+    <div class="mock" id="drives">
+      <div class="mock-label"><div class="tabs" aria-hidden="true" style="border:0"><span class="on">Drives</span><span>Big Plays</span></div><span class="small">Score after each drive, DAL–GB</span></div>
+      <div id="driveList"></div>
+      <p class="small">This keeps today's drive-result colors, adds the word next to each dot, and shows the running score on the right, like ESPN. A <span class="badge-bp">BIG PLAY</span> tag marks drives that contain one. An <span class="badge-inj">Injury · K.Turpin (DAL)</span> tag marks drives where a player was hurt. It names the player and their team, since the injured player is often on defense, and adds the return time when the player came back. Opening a drive shows its plays with EPA, as today, and the injury play is flagged in that list.</p>
+      <p class="small">The injury tag is a dashed neutral outline with a ✚ mark, so it adds no seventh color and reads in grayscale. It comes from the <code>/injuries</code> in-game list (quarter + clock), matched to the drive whose plays cover that moment.</p>
+    </div>
+  </section>
+
+  <section id="notes">
+    <span class="eyebrow">6 · Notes</span>
+    <h2>The briefing, read top down</h2>
+    <p class="muted">Notes keeps every section built in #12. The redesign reorders it from the quickest answer to the deepest one. Four single numbers on top tell you the conditions in one glance. Then come the betting line, then who was out and who got hurt, then the hour-by-hour weather. Each section still says “Not available” or “Not announced yet” when we don't have the data, and nothing gets filled with zeros.</p>
+
+    <div class="mock">
+      <div class="tabs" aria-hidden="true"><span>Summary</span><span>Box Score</span><span>Play-by-Play</span><span>Team Stats</span><span class="on">Notes</span></div>
+      <div class="strip4">
+        <div><span class="k">Weather · observed</span><span class="v">Clear, 56°F → 49°F</span><span class="s">Gusts to 17 mph, no rain</span></div>
+        <div><span class="k">Venue</span><span class="v">Lambeau Field</span><span class="s">Outdoors · Natural grass</span></div>
+        <div><span class="k">Referee</span><span class="v">Craig Wrolstad</span><span class="s"><a href="#notes">Full crew</a></span></div>
+        <div><span class="k">Closing line</span><span class="v">DAL −1.5 · 54.5</span><span class="s">GB covered · Under (36)</span></div>
+      </div>
+    </div>
+
+    <div class="mock">
+      <div class="mock-label"><h3>How the line moved</h3><span class="small">DraftKings · open ○ → close ●</span></div>
+      <div class="odd-rows">
+        <div class="odd-row"><span class="nm"><b>Spread</b><small>GB's line</small></span>
+          <div class="dumb" role="img" aria-label="GB spread opened minus 3, closed plus 1.5"><span class="base"></span><span class="zero" style="left:50%"><small>pick'em</small></span><span class="seg" style="left:20%;width:45%"></span><span class="o" style="left:20%"><small>GB −3</small></span><span class="c" style="left:65%"><small>GB +1.5</small></span></div>
+          <span class="small">Flipped favorite: GB to DAL. <b style="color:var(--ink)">GB covered.</b></span></div>
+        <div class="odd-row"><span class="nm"><b>Total</b><small>points</small></span>
+          <div class="dumb" role="img" aria-label="Total opened 51.5, closed 54.5, game total 36"><span class="base"></span><span class="zero" style="left:10%"><small>final 36</small></span><span class="seg" style="left:55%;width:30%"></span><span class="o" style="left:55%"><small>51.5</small></span><span class="c" style="left:85%"><small>54.5</small></span></div>
+          <span class="small">Up 3 points. <b style="color:var(--ink)">Under by 18.5.</b></span></div>
+        <div class="odd-row"><span class="nm"><b>Moneyline</b><small>American odds</small></span>
+          <div class="small num" style="color:var(--ink-2)"><span class="team t-home">GB</span> −166 → <b style="color:var(--ink)">+102</b> · <span class="team t-away">DAL</span> +140 → <b style="color:var(--ink)">−122</b></div>
+          <span class="small">DAL favored, <b style="color:var(--ink)">lost</b>.</span></div>
+      </div>
+      <p class="small">A dumbbell per line shows open to close on one scale. The spread's zero (pick'em) is a real midpoint, so crossing it means the favorite flipped. The total's scale starts at the final score, so the gap shows how far under it went. The result is a sentence, not a color.</p>
+    </div>
+
+    <div class="mock">
+      <div class="mock-label"><h3>Injury report</h3><span class="small">Week 6 official report · nflverse</span></div>
+      <div class="inj">
+        <div>
+          <h4><i class="sw sw-away"></i><span class="t-away">Dallas</span></h4>
+          <div class="count"><b>2</b> out · <b>4</b> questionable · 7 practice only</div>
+          <div class="tablewrap"><table><tbody>
+            <tr><td><b>Cobie Durant</b> <span class="small">CB</span></td><td style="text-align:left">Hamstring</td><td><span class="st out"><i></i>Out</span></td></tr>
+            <tr><td><b>Drew Shelton</b> <span class="small">T</span></td><td style="text-align:left">Hamstring</td><td><span class="st out"><i></i>Out</span></td></tr>
+            <tr><td><b>Ameer Speed</b> <span class="small">CB</span></td><td style="text-align:left">Knee</td><td><span class="st q"><i></i>Questionable</span></td></tr>
+            <tr><td><b>DeMarvion Overshown</b> <span class="small">LB</span></td><td style="text-align:left">Hamstring</td><td><span class="st q"><i></i>Questionable</span></td></tr>
+            <tr><td><b>Joey Porter Jr.</b> <span class="small">CB</span></td><td style="text-align:left">Ankle</td><td><span class="st q"><i></i>Questionable</span></td></tr>
+            <tr><td><b>LT Overton</b> <span class="small">DT</span></td><td style="text-align:left">Foot</td><td><span class="st q"><i></i>Questionable</span></td></tr>
+          </tbody></table></div>
+          <span class="more">Show 7 practice-only players</span>
+        </div>
+        <div>
+          <h4><i class="sw sw-home"></i><span class="t-home">Green Bay</span></h4>
+          <div class="count"><b>4</b> out · <b>1</b> doubtful · <b>5</b> questionable · 4 practice only</div>
+          <div class="tablewrap"><table><tbody>
+            <tr><td><b>Benjamin St-Juste</b> <span class="small">CB</span></td><td style="text-align:left">Hamstring</td><td><span class="st out"><i></i>Out</span></td></tr>
+            <tr><td><b>Javon Hargrave</b> <span class="small">DT</span></td><td style="text-align:left">Achilles</td><td><span class="st out"><i></i>Out</span></td></tr>
+            <tr><td><b>Jonathan Ford</b> <span class="small">DT</span></td><td style="text-align:left">Calf</td><td><span class="st out"><i></i>Out</span></td></tr>
+            <tr><td><b>Skyy Moore</b> <span class="small">WR</span></td><td style="text-align:left">Ankle</td><td><span class="st out"><i></i>Out</span></td></tr>
+            <tr><td><b>Jordon Riley</b> <span class="small">DE</span></td><td style="text-align:left">Achilles</td><td><span class="st dbt"><i></i>Doubtful</span></td></tr>
+            <tr><td><b>Brandon Cisse</b> <span class="small">CB</span><br><span class="ingame-flag">✚ hurt in game, Q4 8:09</span></td><td style="text-align:left">Hip</td><td><span class="st q"><i></i>Questionable</span></td></tr>
+          </tbody></table></div>
+          <span class="more">Show 4 more questionable · 4 practice-only</span>
+        </div>
+      </div>
+      <p class="small">Status is a word plus a fill level (● Out, ◕ Doubtful, ◑ Questionable), so it reads without color and adds no new hue. A count line on top answers “how banged up is each team?” before the list. A player who was on the report and then got hurt in the game is flagged in place, like Cisse, listed Questionable with a hip injury and hurt again in Q4.</p>
+    </div>
+
+    <div class="mock">
+      <div class="mock-label"><h3>Hurt during the game</h3><span class="small">From ESPN play text · tap a dot to open its drive</span></div>
+      <div class="tl" id="injTimeline">
+        <div class="axis"><span></span><div class="track"><span style="left:12.5%">Q1</span><span style="left:37.5%">Q2</span><span style="left:62.5%">Q3</span><span style="left:87.5%">Q4</span></div></div>
+        <div class="lane"><span class="who t-away">DAL</span><div class="track" data-team="DAL"></div></div>
+        <div class="lane"><span class="who t-home">GB</span><div class="track" data-team="GB"></div></div>
+      </div>
+      <p class="small">One lane per team, on the same Q1–Q4 scale as Big Plays. A line runs from the injury to the player's return, so you can see at a glance who came back (Lloyd, Kraft) and who didn't (Turpin, Winters, Cisse). Each dot opens the drive with the same injury tag, so Notes and Play-by-Play point at each other. Before kickoff this section is hidden.</p>
+    </div>
+
+    <div class="mock">
+      <div class="mock-label"><h3>Weather</h3><span class="small"><span class="tag">Observed</span> · Open-Meteo · °F, mph, in</span></div>
+      <div class="wx">
+        <div style="display:flex;flex-direction:column;gap:6px"><span class="big">Clear, 56°F → 49°F</span><span class="small">Wind 3–6 mph, gusts to 17 · no precipitation · kickoff 8:20 PM ET</span></div>
+        <svg class="temp" viewBox="0 0 320 120" role="img" aria-label="Temperature by hour: 56, 54, 52, 51, 49 degrees">
+          <line class="gl" x1="20" x2="300" y1="30" y2="30"/><line class="gl" x1="20" x2="300" y1="80" y2="80"/>
+          <polyline class="ln" points="30,30 95,44 160,58 225,65 290,80"/>
+          <circle class="pt" cx="30" cy="30" r="4"/><circle class="pt" cx="290" cy="80" r="4"/>
+          <text class="lbl" x="30" y="20" text-anchor="middle">56°</text><text class="lbl" x="290" y="70" text-anchor="middle">49°</text>
+          <text class="ax" x="30" y="108" text-anchor="middle">8 PM</text><text class="ax" x="95" y="108" text-anchor="middle">9</text><text class="ax" x="160" y="108" text-anchor="middle">10</text><text class="ax" x="225" y="108" text-anchor="middle">11</text><text class="ax" x="290" y="108" text-anchor="middle">12 AM</text>
+        </svg>
+      </div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>ET</th><th>Sky</th><th>Temp</th><th>Wind</th><th>Gusts</th><th>Precip</th></tr></thead>
+        <tbody>
+          <tr><td>8 PM</td><td>Clear</td><td>56°F</td><td>6 mph</td><td>16 mph</td><td>0.00 in</td></tr>
+          <tr><td>9 PM</td><td>Clear</td><td>54°F</td><td>5 mph</td><td>16 mph</td><td>0.00 in</td></tr>
+          <tr><td>10 PM</td><td>Clear</td><td>52°F</td><td>5 mph</td><td><b>17 mph</b></td><td>0.00 in</td></tr>
+          <tr><td>11 PM</td><td>Clear</td><td>51°F</td><td>3 mph</td><td>15 mph</td><td>0.00 in</td></tr>
+          <tr><td>12 AM</td><td>Clear</td><td>49°F</td><td>3 mph</td><td>13 mph</td><td>0.00 in</td></tr>
+        </tbody>
+      </table></div>
+      <p class="small">Temperature over the game window is a line, labeled at both ends with no legend. The table below it keeps the exact hourly numbers. Snow gets its own column only when it falls. An indoor game shows one line, “Indoors”, and nothing else.</p>
+    </div>
+
+    <div class="mock">
+      <div class="mock-label"><h3>The same tab before and during a game</h3><span class="small">NE @ CHI is the scheduled example</span></div>
+      <div class="tablewrap">
+        <table class="states">
+          <thead><tr><th>Section</th><th>Days before</th><th>Live</th><th>Final</th></tr></thead>
+          <tbody>
+            <tr><td>Top strip</td><td>Forecast · venue · “Referee not announced yet” · current line</td><td>Forecast · venue · referee · line, marked closed</td><td>Observed · venue · referee · closing line with result</td></tr>
+            <tr><td>Line movement</td><td>Open ○ → current ●, labeled “Current”</td><td>Open → close</td><td>Open → close + result sentence</td></tr>
+            <tr><td>Injury report</td><td>Fills in during the week, or “Injury report not published yet”</td><td>Final report</td><td>Final report + in-game flags</td></tr>
+            <tr><td>Hurt during the game</td><td>Hidden</td><td>Live timeline (not cached)</td><td>Full timeline</td></tr>
+            <tr><td>Weather</td><td><span class="tag">Forecast</span> within 15 days, else “Forecast not available yet”. Retractable roof: “Roof decision pending”</td><td><span class="tag">Forecast</span></td><td><span class="tag">Observed</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small">No new API for this tab: it uses <code>/games/{id}</code>, <code>/injuries</code> and <code>/weather</code> from #12. The only extra is <code>game_seconds_remaining</code> on plays, already planned for Big Plays, which ties each injury dot to its drive.</p>
+    </div>
+  </section>
+
+  <section id="scoreboard">
+    <span class="eyebrow">7 · Home · Scoreboard</span>
+    <h2>The week, like ESPN's scoreboard</h2>
+    <p class="muted">The home page keeps today's shape, a week strip over a list of games, and takes ESPN's layout. Games are grouped by day, and every card has the same four columns in the same order: <b>score</b>, <b>odds and venue</b>, <b>three leaders</b>, <b>actions</b>. A finished game and a game that hasn't started fill the same slots, so the eye always knows where to look. No videos.</p>
+    <div class="mock">
+      <div class="weeks">
+        <button class="iconbtn" type="button" aria-label="Earlier weeks">‹</button>
+        <div class="strip" aria-label="Weeks">
+          <button class="wk" type="button"><b>Week 4</b><small>Oct 1 – 5</small></button>
+          <button class="wk" type="button"><b>Week 5</b><small>Oct 8 – 12</small></button>
+          <button class="wk on" type="button" aria-current="true"><b>Week 6</b><small>Oct 15 – 19</small></button>
+          <button class="wk" type="button"><b>Week 7</b><small>Oct 22 – 26</small></button>
+          <button class="wk" type="button"><b>Week 8</b><small>Oct 29 – Nov 2</small></button>
+          <button class="wk" type="button"><b>Week 9</b><small>Nov 5 – 9</small></button>
+        </div>
+        <button class="iconbtn" type="button" aria-label="Later weeks">›</button>
+        <button class="iconbtn" type="button" aria-label="Pick season and week">▦</button>
+      </div>
+      <p class="small">Date ranges come from the first and last game day of each week. On a phone the strip scrolls sideways and snaps, with the current week centered. The grid button opens a season and week picker, including the playoff rounds by name.</p>
+    </div>
+
+    <div class="mock">
+      <div class="day"><h3>Sunday, October 18, 2026</h3><span class="small">Odds by DraftKings</span></div>
+
+      <div class="gcard">
+        <div>
+          <div class="gstate">Final<span class="q"><i>1</i><i>2</i><i>3</i><i>4</i><i class="t">T</i></span></div>
+          <div class="trow lose"><i class="sw sw-away"></i><span class="nm"><b>Cowboys</b><small>2-4 · 1-2 away</small></span><span class="ls"><i>0</i><i>0</i><i>7</i><i>6</i><i class="t">13</i></span></div>
+          <div class="trow"><i class="sw sw-home"></i><span class="nm"><b>Packers <span class="win" aria-label="winner">◂</span></b><small>4-2 · 2-1 home</small></span><span class="ls"><i>7</i><i>10</i><i>3</i><i>3</i><i class="t">23</i></span></div>
+        </div>
+        <div class="odds">
+          <div class="meta"><b>Lambeau Field</b>Green Bay, WI · NBC</div>
+          <div class="oddsbox">
+            <span class="k">Closing line</span>
+            <span class="line"><span>Spread <b>DAL −1.5</b></span><span class="res-chip">GB covered</span></span>
+            <span class="line"><span>Total <b>54.5</b></span><span class="res-chip">Under · 36</span></span>
+          </div>
+        </div>
+        <div class="leaders">
+          <span class="cap">Game leaders</span>
+          <div class="ld"><span>Pass</span><div><b>J. Love</b> <small>QB #10 · GB</small><div>23/41, <b>276</b> yds, 1 TD, 1 INT</div></div></div>
+          <div class="ld"><span>Rush</span><div><b>J. Williams</b> <small>RB #33 · DAL</small><div>11 car, <b>41</b> yds, 1 TD</div></div></div>
+          <div class="ld"><span>Rec</span><div><b>M. Golden</b> <small>WR #0 · GB</small><div>6 rec, <b>104</b> yds, 1 TD</div></div></div>
+        </div>
+        <div class="acts"><a href="#drives">Game</a><a href="#teamstats">Box Score</a></div>
+      </div>
+
+      <div class="gcard">
+        <div>
+          <div class="gstate">Final<span class="q"><i>1</i><i>2</i><i>3</i><i>4</i><i class="t">T</i></span></div>
+          <div class="trow"><i class="sw" style="background:repeating-linear-gradient(135deg,#0b162a 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1.5px var(--ink-2)"></i><span class="nm"><b>Bears <span class="win" aria-label="winner">◂</span></b><small>4-2 · 2-1 away</small></span><span class="ls"><i>14</i><i>7</i><i>7</i><i>3</i><i class="t">31</i></span></div>
+          <div class="trow lose"><i class="sw" style="background:#a71930"></i><span class="nm"><b>Falcons</b><small>2-4 · 1-2 home</small></span><span class="ls"><i>0</i><i>7</i><i>0</i><i>16</i><i class="t">23</i></span></div>
+        </div>
+        <div class="odds">
+          <div class="meta"><b>Mercedes-Benz Stadium</b>Atlanta, GA · FOX</div>
+          <div class="oddsbox">
+            <span class="k">Closing line</span>
+            <span class="line"><span>Spread <b>CHI −1.5</b></span><span class="res-chip">CHI covered</span></span>
+            <span class="line"><span>Total <b>51.5</b></span><span class="res-chip">Over · 54</span></span>
+          </div>
+        </div>
+        <div class="leaders">
+          <span class="cap">Game leaders</span>
+          <div class="ld"><span>Pass</span><div><b>C. Williams</b> <small>QB #18 · CHI</small><div>30/36, <b>305</b> yds, 1 TD</div></div></div>
+          <div class="ld"><span>Rush</span><div><b>B. Robinson</b> <small>RB #7 · ATL</small><div>9 car, <b>61</b> yds</div></div></div>
+          <div class="ld"><span>Rec</span><div><b>L. Burden III</b> <small>WR #10 · CHI</small><div>8 rec, <b>95</b> yds</div></div></div>
+        </div>
+        <div class="acts"><a href="#drives">Game</a><a href="#teamstats">Box Score</a></div>
+      </div>
+    </div>
+
+    <div class="mock">
+      <div class="day"><h3>Thursday, October 22, 2026 <span class="small" style="font-family:var(--body);font-weight:400">· Week 7</span></h3><span class="small">Odds by DraftKings</span></div>
+      <div class="gcard">
+        <div>
+          <div class="gstate">8:15 PM ET · Prime Video<span></span></div>
+          <div class="trow"><i class="sw sw-away" style="background:repeating-linear-gradient(135deg,#002244 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1.5px var(--ink-2)"></i><span class="nm"><b>Patriots</b><small>4-2 · 1-2 away</small></span><span></span></div>
+          <div class="trow"><i class="sw" style="background:#0b162a;box-shadow:inset 0 0 0 1px var(--ink-3)"></i><span class="nm"><b>Bears</b><small>4-2 · 2-1 home</small></span><span></span></div>
+        </div>
+        <div class="odds">
+          <div class="meta"><b>Soldier Field</b>Chicago, IL</div>
+          <div class="oddsbox">
+            <span class="k">Current line · opened</span>
+            <span class="line"><span>Spread <b>CHI −3</b></span><span class="small">from −1.5</span></span>
+            <span class="line"><span>Total <b>50.5</b></span><span class="small">from 47.5</span></span>
+            <span class="line"><span>Moneyline</span><span><b>NE +130 · CHI −155</b></span></span>
+          </div>
+        </div>
+        <div class="leaders">
+          <span class="cap">Season leaders</span>
+          <div class="ld"><span>Pass</span><div><b>D. Maye</b> <small>QB #10 · NE</small><div><b>1,463</b> yds, 11 TD, 7 INT</div></div></div>
+          <div class="ld"><span>Rush</span><div><b>D. Swift</b> <small>RB #4 · CHI</small><div>94 car, <b>398</b> yds, 6 TD</div></div></div>
+          <div class="ld"><span>Rec</span><div><b>L. Burden III</b> <small>WR #10 · CHI</small><div>31 rec, <b>361</b> yds, 1 TD</div></div></div>
+        </div>
+        <div class="acts"><a href="#scoreboard">Preview</a></div>
+      </div>
+      <p class="small">Before kickoff the score column shows kickoff time and TV network. The odds box shows the current line and where it opened, and the leaders column switches to season leaders. <b>Preview</b> opens the game page on the Notes tab: injury report, weather, odds. Kickoff shows in the viewer's time zone, ET in this mock.</p>
+    </div>
+
+    <div class="why">
+      <div><b>Why the odds sit in their own box</b>Spread and total go in the same place on every card, so you can scan a whole day's lines down one column. After the game, the result is a word (“covered”, “Under · 36”), not a color.</div>
+      <div><b>Why the leaders change</b>Game leaders answer “who won it?” once it's played. Season leaders answer “who should I watch?” before it's played. ESPN's scoreboard data gives both.</div>
+      <div><b>Team colors on the card</b>Only the small swatch uses team color, with the same contrast and hatch rules. The winner's arrow ◂ and the muted loser carry the result, so it also reads in grayscale.</div>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">8 · What gets built</span>
+    <h2>Changes, by layer</h2>
+    <div class="mock">
+      <div class="tablewrap">
+        <table class="decisions">
+          <tbody>
+            <tr><td>Remove</td><td>The <code>TeamComparisonCharts</code> radar and bar panels, <code>StatRow</code>'s green "winner" text, and the hard-coded navy/orange. Recharts leaves the bundle.</td></tr>
+            <tr><td>Theme</td><td>Tokens for surfaces, ink and rules in both themes. Team colors are resolved at runtime with the 3:1 rule. The six result colors become shared tokens used by the drive list and Big Plays.</td></tr>
+            <tr><td>API: box score</td><td>New <code>GET /api/games/{id}/boxscore</code> with team stats (ESPN labels) and player categories, plus <code>epa</code> per player in passing, rushing and receiving, summed from nflverse play-by-play (null until play-by-play is published), from the ESPN summary we already fetch and cache (30 days final, at most 1 hour before kickoff, none live).</td></tr>
+            <tr><td>API: game detail</td><td><code>/games/{id}</code> gains <code>linescore</code>, team <code>record</code>, and team <code>color</code> / <code>alternate_color</code>. These are additive.</td></tr>
+            <tr><td>API: plays</td><td><code>PlayDetail</code> gains <code>yards_gained</code> and <code>game_seconds_remaining</code> (from nflverse), so the frontend can place and size big plays and match in-game injuries to their drive. These are additive too, so Adnan's client keeps working.</td></tr>
+            <tr><td>API: scoreboard</td><td><code>Game</code> gains <code>records</code> (total, home, away), <code>linescore</code>, <code>broadcast</code>, <code>leaders</code> (game leaders when final, season leaders before) and <code>odds</code> (spread, total, moneyline, opened-at, and the result once final). All of these come from the week scoreboard we already fetch. New <code>GET /api/seasons/{year}/calendar</code> returns each week's label and date range for the strip. These are additive, so <code>/weeks</code> keeps its shape for the iOS app.</td></tr>
+            <tr><td>Home page</td><td>Week strip with date ranges and a picker, games grouped by day, and the four-column card for both states. Today's landing-week rule (Part 2) decides which week opens first.</td></tr>
+            <tr><td>Frontend</td><td>New header with line score, the Box Score tab, the paired-bar list plus grouped table, the Efficiency table, and Big Plays as an SVG we draw ourselves.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">Open questions</span>
+    <h2>Before the build plan</h2>
+    <ol class="list">
+      <li><b>Summary tab:</b> is it the line score plus these 7 bars plus the top 3 players per category? Or should Team Stats open first and Summary be dropped?</li>
+      <li><b>Big play threshold:</b> is 20+ passing / 10+ rushing right? That matches our explosive-play count. Should sacks or interception returns of 20+ yards count too?</li>
+      <li><b>Before play-by-play is published</b> (usually the day after), Big Plays could fall back to ESPN's play text, which already has start and end yard lines. Or it shows "Available after the game", as the stats do today.</li>
+      <li><b>Odds for finished games on the scoreboard:</b> ESPN's scoreboard drops odds once a game ends. Option one is the closing line from nflverse's schedule, which we already load. It's free and fast, but it can differ slightly from DraftKings: DAL @ GB closed at 53.5 there and 54.5 at DraftKings. Option two is DraftKings from each game's summary, which matches the game page but adds one cached ESPN call per card. I'd pick DraftKings, for one source everywhere.</li>
+      <li><b>Kickoff time zone:</b> the viewer's own zone, or always ET like ESPN?</li>
+      <li><b>Dark-mode gold:</b> GB's gold and the field-goal amber are similar. They never share a chart, but they can share a screen. Is that fine with you?</li>
+    </ol>
+  </section>
+</div>
+
+<script>
+(function () {
+  // Theme preview
+  var root = document.documentElement;
+  var btns = document.querySelectorAll('.themes button');
+  function setTheme(t) {
+    if (t === 'system') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', t);
+    btns.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.t === t)); });
+  }
+  btns.forEach(function (b) { b.addEventListener('click', function () { setTheme(b.dataset.t); }); });
+
+  // Paired bars (DAL away left, GB home right). share = value used for bar length.
+  var pairs = [
+    { l: 'Total Yards', a: '303', h: '318', av: 303, hv: 318 },
+    { l: 'Turnovers', a: '2', h: '1', av: 2, hv: 1 },
+    { l: '1st Downs', a: '24', h: '20', av: 24, hv: 20 },
+    { l: 'Penalties', a: '11-108', h: '11-96', av: 108, hv: 96 },
+    { l: '3rd Down', a: '5/13', h: '11/18', av: 5 / 13, hv: 11 / 18 },
+    { l: '4th Down', a: '2/4', h: '1/1', av: 2 / 4, hv: 1 / 1 },
+    { l: 'Possession', a: '29:09', h: '30:51', av: 1749, hv: 1851 }
+  ];
+  var pc = document.getElementById('pairs');
+  pairs.forEach(function (p) {
+    var tot = p.av + p.hv, ap = tot ? (p.av / tot * 100) : 50;
+    var el = document.createElement('div');
+    el.className = 'pair';
+    el.innerHTML = '<span class="v">' + p.a + '</span><span class="lbl">' + p.l + '</span><span class="v r">' + p.h + '</span>' +
+      '<div class="bar" role="img" aria-label="' + p.l + ': DAL ' + p.a + ', GB ' + p.h + '"><i class="a" style="width:' + ap.toFixed(1) + '%"></i><i class="h" style="flex:1"></i></div>';
+    pc.appendChild(el);
+  });
+
+  // In-game injury timeline: [team, name, injuredSec, returnSec|null, drive]
+  var hurt = [
+    ['DAL', 'K.Turpin', 0, null, 1], ['DAL', 'D.Winters', 984, null, 6],
+    ['GB', 'M.Lloyd', 787, 1036, 4], ['GB', 'T.Kraft', 1695, 1805, 8], ['GB', 'B.Cisse', 3111, null, 17]
+  ];
+  hurt.forEach(function (h) {
+    var track = document.querySelector('#injTimeline .track[data-team="' + h[0] + '"]');
+    var side = h[0] === 'GB' ? 'home' : 'away';
+    var pct = function (s) { return (s / 3600 * 100).toFixed(2) + '%'; };
+    if (h[3] !== null) {
+      var b = document.createElement('span'); b.className = 'back ' + side; b.style.left = pct(h[2]); b.style.width = ((h[3] - h[2]) / 3600 * 100).toFixed(2) + '%';
+      if (side === 'away') b.style.background = 'var(--away)';
+      track.appendChild(b);
+    }
+    var e = document.createElement('button'); e.type = 'button'; e.className = 'ev ' + side; e.style.left = h[2] === 0 ? '6px' : pct(h[2]);
+    e.setAttribute('aria-label', h[1] + ' hurt, ' + (h[3] !== null ? 'returned' : 'did not return') + ', open drive ' + h[4]);
+    e.innerHTML = '<i></i><small>' + h[1] + '</small>';
+    e.addEventListener('click', function () {
+      var row = document.getElementById('drive-' + h[4]); if (!row) return;
+      document.querySelectorAll('.drive.hl').forEach(function (r) { r.classList.remove('hl'); });
+      row.classList.add('hl');
+      row.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    });
+    track.appendChild(e);
+  });
+
+  // Drives (score after drive, DAL-GB)
+  var drives = [
+    [1, 'DAL', 'Punt', 'punt', 9, 19, '3:47', '0–0'], [1, 'GB', 'Touchdown', 'td', 17, 105, '6:30', '0–7'], [1, 'DAL', 'Punt', 'punt', 7, 8, '2:07', '0–7'],
+    [1, 'GB', 'Interception', 'to', 2, -2, '0:46', '0–7'], [1, 'DAL', 'Interception', 'to', 7, 25, '2:35', '0–7'],
+    [2, 'GB', 'Field goal', 'fg', 18, 83, '8:17', '0–10'], [2, 'DAL', 'Interception', 'to', 10, 49, '4:08', '0–10'], [2, 'GB', 'Touchdown', 'td', 15, 39, '1:27', '0–17'], [2, 'DAL', 'End of half', 'end', 3, 6, '0:23', '0–17'],
+    [3, 'GB', 'Punt', 'punt', 6, 3, '1:09', '0–17'], [3, 'DAL', 'Touchdown', 'td', 10, 46, '4:32', '7–17'], [3, 'GB', 'Field goal', 'fg', 13, 42, '4:17', '7–20'], [3, 'DAL', 'Punt', 'punt', 7, 14, '1:33', '7–20'], [3, 'GB', 'Punt', 'punt', 4, -2, '2:18', '7–20'], [3, 'DAL', 'Downs', 'downs', 9, 22, '2:41', '7–20'],
+    [4, 'GB', 'Field goal', 'fg', 9, 38, '3:24', '7–23'], [4, 'DAL', 'Downs', 'downs', 20, 43, '5:06', '7–23'], [4, 'GB', 'Punt', 'punt', 9, 14, '1:59', '7–23'], [4, 'DAL', 'Touchdown', 'td', 15, 71, '2:17', '13–23'], [4, 'GB', 'End of game', 'end', 4, -2, '0:44', '13–23']
+  ];
+  var bigDrives = { 2: 1, 6: 1, 8: 1, 16: 1, 19: 1 };
+  // In-game injuries from /injuries (quarter + clock), matched to the drive in progress at that moment.
+  var injuries = {
+    1: [['K.Turpin', 'DAL', 'Q1 15:00', '']],
+    4: [['M.Lloyd', 'GB', 'Q1 1:53', 'Q2 12:44']],
+    6: [['D.Winters', 'DAL', 'Q2 13:36', '']],
+    8: [['T.Kraft', 'GB', 'Q2 1:45', 'Q3 14:55']],
+    17: [['B.Cisse', 'GB', 'Q4 8:09', '']]
+  };
+  var dl = document.getElementById('driveList'), q = 0;
+  drives.forEach(function (d, i) {
+    var n = i + 1;
+    if (d[0] !== q) { q = d[0]; var h = document.createElement('div'); h.className = 'quarter'; h.textContent = ['', '1st', '2nd', '3rd', '4th'][q] + ' quarter'; dl.appendChild(h); }
+    var row = document.createElement('div');
+    row.className = 'drive'; row.id = 'drive-' + n;
+    var sc = d[7].split('–');
+    row.innerHTML = '<span class="who ' + (d[1] === 'GB' ? 't-home' : 't-away') + '">' + d[1] + '</span>' +
+      '<span class="res"><b><i class="dot c-' + d[3] + '"></i>' + d[2] + (bigDrives[n] ? ' <span class="badge-bp">BIG PLAY</span>' : '') +
+      (injuries[n] || []).map(function (j) { return ' <span class="badge-inj" title="Injured ' + j[2] + (j[3] ? ', returned ' + j[3] : ', did not return') + '">Injury · ' + j[0] + ' (' + j[1] + ')' + (j[3] ? ' · back ' + j[3] : '') + '</span>'; }).join('') + '</b>' +
+      '<small class="num">' + d[4] + ' plays, ' + d[5] + ' yds, ' + d[6] + '</small></span>' +
+      '<span class="sc">' + (d[3] === 'td' || d[3] === 'fg' ? (d[1] === 'DAL' ? '<em>' + sc[0] + '</em>–' + sc[1] : sc[0] + '–<em>' + sc[1] + '</em>') : d[7]) + '</span>';
+    dl.appendChild(row);
+  });
+
+  // Big plays chart. Field: yards from DAL end zone (top) to GB end zone (bottom).
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(name, attrs, text) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+  var X0 = 50, X1 = 640, Y0 = 40, YD = 3; // y = Y0 + yards*3
+  function x(sec) { return X0 + sec / 3600 * (X1 - X0); }
+  function y(yd) { return Y0 + yd * YD; }
+  var g = document.getElementById('bpGrid');
+  g.appendChild(el('rect', { class: 'ez', x: X0, y: Y0 - 22, width: X1 - X0, height: 22, rx: 3 }));
+  g.appendChild(el('text', { class: 'eztxt', x: (X0 + X1) / 2, y: Y0 - 7, 'text-anchor': 'middle' }, 'Dallas end zone ↑ GB attacks'));
+  g.appendChild(el('rect', { class: 'ez', x: X0, y: y(100), width: X1 - X0, height: 22, rx: 3 }));
+  g.appendChild(el('text', { class: 'eztxt', x: (X0 + X1) / 2, y: y(100) + 15, 'text-anchor': 'middle' }, 'Green Bay end zone ↓ DAL attacks'));
+  [10, 20, 30, 40, 50, 60, 70, 80, 90].forEach(function (yd) {
+    g.appendChild(el('line', { class: 'grid', x1: X0, x2: X1, y1: y(yd), y2: y(yd) }));
+    var lbl = yd === 50 ? '50' : (yd < 50 ? 'DAL ' + yd : 'GB ' + (100 - yd));
+    g.appendChild(el('text', { class: 'tick', x: X0 - 6, y: y(yd) + 3, 'text-anchor': 'end' }, lbl));
+  });
+  for (var qi = 0; qi < 4; qi++) {
+    if (qi > 0) g.appendChild(el('line', { class: 'qline', x1: x(qi * 900), x2: x(qi * 900), y1: Y0, y2: y(100) }));
+    g.appendChild(el('text', { class: 'qlbl', x: x(qi * 900 + 450), y: 14, 'text-anchor': 'middle' }, 'Q' + (qi + 1)));
+  }
+  g.appendChild(el('text', { class: 'empty', x: x(2250), y: y(50) + 4, 'text-anchor': 'middle' }, 'No big plays'));
+
+  // [team, elapsedSec, fromYdFromDALEZ, toYd, yards, label, result, drive, side]
+  var plays = [
+    ['GB', 362, 73, 46, 27, 'Watson', 'td', 2, 'l'],
+    ['GB', 433, 46, 9, 37, 'Golden', 'td', 2, 'r'],
+    ['GB', 1086, 71, 43, 28, 'Watson', 'fg', 6, 'l'],
+    ['GB', 1163, 38, 25, 13, 'Love', 'fg', 6, 'r', 'run'],
+    ['GB', 1758, 23, 2, 21, 'Golden', 'td', 8, 'r'],
+    ['GB', 2826, 51, 30, 21, 'Golden', 'fg', 16, 'r'],
+    ['DAL', 3486, 49, 70, 21, 'Pickens', 'td', 19, 'l']
+  ];
+  var pg = document.getElementById('bpPlays');
+  plays.forEach(function (p) {
+    var px = x(p[1]), ys = y(p[2]), ye = y(p[3]);
+    var res = p[9] || 'pass';
+    var grp = el('g', { class: 'play ' + (p[0] === 'GB' ? 'home' : 'away'), tabindex: '0', role: 'button', 'aria-label': p[0] + ' ' + p[5] + ', ' + p[4] + '-yard ' + res + ', open drive ' + p[7] });
+    grp.appendChild(el('title', {}, p[0] + ' · ' + p[5] + ' · ' + p[4] + '-yard ' + res + ' · drive ' + p[7]));
+    grp.appendChild(el('rect', { class: 'col', x: px - 4.5, y: Math.min(ys, ye), width: 9, height: Math.abs(ye - ys), rx: 4.5 }));
+    grp.appendChild(el('circle', { class: 'start', cx: px, cy: ys, r: 4.5 }));
+    grp.appendChild(el('circle', { class: 'end', cx: px, cy: ye, r: 4.5 }));
+    var lx = p[8] === 'l' ? px - 9 : px + 9, anchor = p[8] === 'l' ? 'end' : 'start';
+    var t = el('text', { class: 'plbl', x: lx, y: ye + (p[0] === 'GB' ? 4 : 4), 'text-anchor': anchor });
+    t.appendChild(el('tspan', {}, p[0] + ' ' + p[5] + ' '));
+    t.appendChild(el('tspan', { class: 'y' }, p[4] + ' '));
+    t.appendChild(el('tspan', { class: 'r' }, res));
+    grp.appendChild(t);
+    function go() {
+      var row = document.getElementById('drive-' + p[7]);
+      if (!row) return;
+      document.querySelectorAll('.drive.hl').forEach(function (r) { r.classList.remove('hl'); });
+      row.classList.add('hl');
+      row.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    }
+    grp.addEventListener('click', go);
+    grp.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    pg.appendChild(grp);
+  });
+})();
+</script>
