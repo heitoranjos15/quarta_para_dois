@@ -1,5 +1,5 @@
 import { useParams, useSearchParams, Link } from 'react-router-dom';
-import { useGame } from '../hooks/useGames';
+import { useGame, useBoxScore } from '../hooks/useGames';
 import { useDrives } from '../hooks/useDrives';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { Tabs, TabPanel } from '../components/ui/Tabs';
@@ -7,6 +7,10 @@ import { GameHeader } from '../components/game/GameHeader';
 import { SummaryTab } from '../components/game/SummaryTab';
 import { DriveList } from '../components/pbp/DriveList';
 import { NotesTab } from '../components/notes';
+import { TeamStatsTab } from '../components/stats/TeamStatsTab';
+import { useGameStats } from '../hooks/useGameStats';
+import { useTeamColors } from '../utils/teamColors';
+import type { Game } from '../api/types';
 
 const TABS = [
   { id: 'summary', label: 'Summary' },
@@ -70,7 +74,7 @@ export function GamePage() {
               <DriveByPlayWrapper gameId={gameId} homeTeam={game.home_team} awayTeam={game.away_team} />
             </TabPanel>
             <TabPanel id="teamstats">
-              <h2 className="text-lg font-semibold text-ink">Team Stats</h2>
+              <TeamStatsPanel game={game} />
             </TabPanel>
             <TabPanel id="notes">
               <NotesTab game={game} />
@@ -79,6 +83,26 @@ export function GamePage() {
         </div>
       </main>
     </div>
+  );
+}
+
+function TeamStatsPanel({ game }: { game: Game }) {
+  const colors = useTeamColors(game);
+  const { data: box, isLoading: boxLoading } = useBoxScore(game.game_id);
+  const { data: efficiency, isLoading: effLoading } = useGameStats(game.game_id);
+
+  if (boxLoading || effLoading) {
+    return <div className="card p-8 text-center text-[var(--text-secondary)]">Loading team stats...</div>;
+  }
+
+  return (
+    <TeamStatsTab
+      teamStats={box?.team_stats}
+      efficiency={efficiency}
+      homeTeam={game.home_team}
+      awayTeam={game.away_team}
+      colors={colors}
+    />
   );
 }
 
