@@ -22,3 +22,4 @@ game_id,season,game_type,week,gameday,weekday,gametime,away_team,away_score,home
 2026_16_WAS_MIN,2026,REG,16,2026-12-27,Sunday,13:00,WAS,,MIN,,Home,,,,2026122702,,,202612270min,,401873147,7251,7,7,,,,,,,,,0,dome,sportturf,,,,,,,Dan Quinn,Kevin O'Connell,,MIN01,U.S. Bank Stadium
 2026_17_WAS_JAX,2026,REG,17,2027-01-03,Sunday,13:00,WAS,,JAX,,Home,,,,2027010300,,,202701030jax,,401873160,7264,7,7,,,,,,,,,0,outdoors,grass,,,,,,,Dan Quinn,Liam Coen,,JAX00,EverBank Stadium
 2026_18_DAL_WAS,2026,REG,18,2027-01-10,Sunday,13:00,DAL,,WAS,,Home,,,,2027011015,,,202701100was,,401873175,7290,7,7,,,,,,,,,1,outdoors,grass,,,,,,,Brian Schottenheimer,Dan Quinn,,WAS00,Northwest Stadium
+2026_06_NYJ_NE,2026,REG,6,2026-10-15,Thursday,20:15,NYJ,20,NE,24,Home,4,44,0,2026101500,60268,,202610150nwe,30696,401873005,7109,7,6,-110,-110,-1.5,-110,-110,44.5,-110,-110,0,outdoors,grass,,,00-0033001,00-0033002,Aaron Rodgers,Drake Maye,Aaron Glenn,Mike Vrabel,,BOS00,Gillette Stadium

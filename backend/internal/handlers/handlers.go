@@ -21,6 +21,8 @@ import (
 type GameService interface {
 	Seasons(ctx context.Context) ([]int, error)
 	Weeks(ctx context.Context, season int) ([]int, error)
+	Calendar(ctx context.Context, season int) ([]games.CalendarWeek, error)
+	CurrentWeek(ctx context.Context) (games.CurrentWeek, error)
 	Week(ctx context.Context, season, week int) ([]games.Game, error)
 	Game(ctx context.Context, gameID string) (games.Game, error)
 	GameDetail(ctx context.Context, gameID string) (games.GameDetail, error)
@@ -120,6 +122,40 @@ func SeasonsWeeksHandler(gs GameService) http.HandlerFunc {
 			return
 		}
 		respond(w, nonNil(weeks), false, year, http.StatusOK)
+	}
+}
+
+// SeasonCalendarHandler serves each week's label and Eastern-time date range.
+func SeasonCalendarHandler(gs GameService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		year, err := strconv.Atoi(chi.URLParam(r, "year"))
+		if err != nil || year < 1999 {
+			respondError(w, "invalid season", http.StatusBadRequest)
+			return
+		}
+		weeks, err := gs.Calendar(r.Context(), year)
+		if err != nil {
+			slog.Error("season calendar", "season", year, "err", err)
+			respondError(w, "failed to fetch calendar", http.StatusServiceUnavailable)
+			return
+		}
+		if weeks == nil {
+			weeks = []games.CalendarWeek{}
+		}
+		respond(w, weeks, false, year, http.StatusOK)
+	}
+}
+
+// CurrentWeekHandler serves the week the scoreboard should open on.
+func CurrentWeekHandler(gs GameService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		cw, err := gs.CurrentWeek(r.Context())
+		if err != nil {
+			slog.Error("current week", "err", err)
+			respondError(w, "failed to determine the current week", http.StatusServiceUnavailable)
+			return
+		}
+		respond(w, cw, false, cw.Season, http.StatusOK)
 	}
 }
 

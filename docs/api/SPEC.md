@@ -59,6 +59,8 @@ Errors return a non-2xx status and `{ "error": "<message>" }`.
 | Endpoint | Returns | Errors |
 |---|---|---|
 | `GET /api/seasons` | `[Int]` ascending | 503 |
+| `GET /api/current-week` **(new)** | `CurrentWeek` | 503 |
+| `GET /api/seasons/{year}/calendar` **(new)** | `[CalendarWeek]` ascending | 400, 503 |
 | `GET /api/seasons/{year}/weeks` | `[Int]` ascending | 400, 503 |
 | `GET /api/seasons/{year}/weeks/{week}/games` | `[Game]` | 400, 404, 503 |
 | `GET /api/games/{gameID}` | `GameDetail` | 400, 404, 503 |
@@ -73,6 +75,8 @@ Errors return a non-2xx status and `{ "error": "<message>" }`.
 Endpoint notes:
 
 - **`/seasons`:** `meta.season` is the latest season.
+- **`/current-week`:** `{"season": 2026, "week": 7, "season_type": 2}`; `meta.season` equals `season`. It is the latest week whose first game (earliest kickoff) is final on ESPN, so a week becomes current once its Thursday game ends. Before any game of the latest season is final it is the previous season's last week. `season_type` is 2 for the regular season, 3 for the postseason. If ESPN is unreachable the answer is 503, not a guess.
+- **`/seasons/{year}/calendar`:** `[{"week": 6, "label": "Week 6", "start_date": "2026-10-15", "end_date": "2026-10-19"}]`. Same weeks as `/weeks`. `label` is "Week N", "Wild Card", "Divisional", "Conference" or "Super Bowl"; treat it as display text. Dates are `YYYY-MM-DD` in US Eastern, from the week's earliest and latest kickoff; both are `""` if no kickoff is known. An unknown season returns `[]`.
 - **`/seasons/{year}/weeks`:** an unknown season returns `[]`.
 - **`/seasons/{year}/weeks/{week}/games`:** an upcoming regular-season week still returns its games (from ESPN). An unknown playoff week returns 404.
 - **`/games/{gameID}`:** if ESPN can't provide the game, it still comes back from nflverse's schedule. In that case `status` may be `""` and scores may be `null`.

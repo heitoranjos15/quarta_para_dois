@@ -48,6 +48,12 @@ func (f *fakeGameService) Seasons(context.Context) ([]int, error) { return []int
 func (f *fakeGameService) Weeks(context.Context, int) ([]int, error) {
 	return []int{1, 2, 17, 18, 19}, f.err
 }
+func (f *fakeGameService) Calendar(context.Context, int) ([]games.CalendarWeek, error) {
+	return []games.CalendarWeek{{Week: 6, Label: "Week 6", StartDate: "2026-10-15", EndDate: "2026-10-19"}}, f.err
+}
+func (f *fakeGameService) CurrentWeek(context.Context) (games.CurrentWeek, error) {
+	return games.CurrentWeek{Season: 2026, Week: 7, SeasonType: 2}, f.err
+}
 func (f *fakeGameService) Week(context.Context, int, int) ([]games.Game, error) {
 	return f.games, f.err
 }
@@ -170,6 +176,8 @@ func setupTestRouter() *chi.Mux {
 	r := chi.NewRouter()
 	r.Route("/api", func(r chi.Router) {
 		r.Get("/seasons", SeasonsListHandler(gs))
+		r.Get("/current-week", CurrentWeekHandler(gs))
+		r.Get("/seasons/{year}/calendar", SeasonCalendarHandler(gs))
 		r.Get("/seasons/{year}/weeks", SeasonsWeeksHandler(gs))
 		r.Get("/seasons/{year}/weeks/{week}/games", SeasonsGamesHandler(gs))
 		r.Get("/games/{gameID}/injuries", GameInjuriesHandler(gs))
@@ -465,5 +473,58 @@ func TestGameStatsHandler_UpstreamErrorIs503(t *testing.T) {
 	w := httptest.NewRecorder()
 	statsRouter(src).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/games/2026_06_WAS_SF/stats", nil))
 
+	assert.Equal(t, http.StatusServiceUnavailable, w.Code)
+}
+
+func TestCurrentWeekHandler(t *testing.T) {
+	w := httptest.NewRecorder()
+	setupTestRouter().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/current-week", nil))
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	var raw struct {
+		Data map[string]any `json:"data"`
+		Meta Meta           `json:"meta"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &raw))
+	assert.Equal(t, map[string]any{"season": 2026.0, "week": 7.0, "season_type": 2.0}, raw.Data)
+	assert.Equal(t, 2026, raw.Meta.Season)
+}
+
+func TestCurrentWeekHandler_UpstreamError(t *testing.T) {
+	r := chi.NewRouter()
+	r.Get("/api/current-week", CurrentWeekHandler(&fakeGameService{err: assert.AnError}))
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/current-week", nil))
+	assert.Equal(t, http.StatusServiceUnavailable, w.Code)
+}
+
+func TestSeasonCalendarHandler(t *testing.T) {
+	w := httptest.NewRecorder()
+	setupTestRouter().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/seasons/2026/calendar", nil))
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	var raw struct {
+		Data []map[string]any `json:"data"`
+		Meta Meta             `json:"meta"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &raw))
+	require.Len(t, raw.Data, 1)
+	assert.Equal(t, map[string]any{"week": 6.0, "label": "Week 6", "start_date": "2026-10-15", "end_date": "2026-10-19"}, raw.Data[0])
+	assert.Equal(t, 2026, raw.Meta.Season)
+}
+
+func TestSeasonCalendarHandler_BadYear(t *testing.T) {
+	for _, year := range []string{"abc", "1998"} {
+		w := httptest.NewRecorder()
+		setupTestRouter().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/seasons/"+year+"/calendar", nil))
+		assert.Equal(t, http.StatusBadRequest, w.Code, year)
+	}
+}
+
+func TestSeasonCalendarHandler_UpstreamError(t *testing.T) {
+	r := chi.NewRouter()
+	r.Get("/api/seasons/{year}/calendar", SeasonCalendarHandler(&fakeGameService{err: assert.AnError}))
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/seasons/2026/calendar", nil))
 	assert.Equal(t, http.StatusServiceUnavailable, w.Code)
 }

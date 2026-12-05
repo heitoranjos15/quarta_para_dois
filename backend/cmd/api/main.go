@@ -79,6 +79,8 @@ func main() {
 	r.Route("/api", func(r chi.Router) {
 		// Seasons
 		r.Get("/seasons", handlers.SeasonsListHandler(gameService))
+		r.Get("/current-week", handlers.CurrentWeekHandler(gameService))
+		r.Get("/seasons/{year}/calendar", handlers.SeasonCalendarHandler(gameService))
 		r.Get("/seasons/{year}/weeks", handlers.SeasonsWeeksHandler(gameService))
 		r.Get("/seasons/{year}/weeks/{week}/games", handlers.SeasonsGamesHandler(gameService))
 

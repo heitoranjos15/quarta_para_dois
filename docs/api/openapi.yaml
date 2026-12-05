@@ -63,6 +63,63 @@ paths:
                 meta: { cached: false, season: 2026 }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  /api/current-week:
+    get:
+      tags: [Seasons]
+      summary: The week the scoreboard should open on
+      description: |
+        The latest week of the latest season whose first game (earliest kickoff) is final on
+        ESPN, so a week becomes current once its Thursday game ends. Before any game of the
+        latest season is final (offseason, early preseason), it is the last week of the
+        previous season. `meta.season` equals `data.season`. If ESPN can't be reached the
+        answer is 503, never a guess.
+      operationId: getCurrentWeek
+      responses:
+        "200":
+          description: Current week
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data: { $ref: "#/components/schemas/CurrentWeek" }
+              example:
+                data: { season: 2026, week: 7, season_type: 2 }
+                meta: { cached: false, season: 2026 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /api/seasons/{year}/calendar:
+    get:
+      tags: [Seasons]
+      summary: Weeks of a season with labels and dates
+      description: |
+        One entry per week, ascending, in nflverse numbering (same weeks as `/weeks`). Dates
+        are the earliest and latest kickoff dates of the week's games in US Eastern time. A
+        week whose kickoff times are all unknown has empty `start_date` and `end_date`. An
+        unknown season returns an empty array.
+      operationId: getSeasonCalendar
+      parameters:
+        - $ref: "#/components/parameters/Year"
+      responses:
+        "200":
+          description: Calendar
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: array
+                        items: { $ref: "#/components/schemas/CalendarWeek" }
+              example:
+                data:
+                  - { week: 6, label: "Week 6", start_date: "2026-10-15", end_date: "2026-10-19" }
+                meta: { cached: false, season: 2026 }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
   /api/seasons/{year}/weeks:
     get:
       tags: [Seasons]
@@ -397,6 +454,35 @@ components:
           type: integer
           description: The season the response belongs to.
           example: 2026
+
+    CalendarWeek:
+      type: object
+      required: [week, label, start_date, end_date]
+      properties:
+        week: { type: integer, example: 6 }
+        label:
+          type: string
+          description: '"Week N" for the regular season, otherwise "Wild Card", "Divisional", "Conference" or "Super Bowl". Treat as display text; new values may appear.'
+          example: Week 6
+        start_date:
+          type: string
+          description: Date of the week's earliest kickoff, `YYYY-MM-DD`, US Eastern. `""` if no kickoff time is known.
+          example: "2026-10-15"
+        end_date:
+          type: string
+          description: Date of the week's latest kickoff, `YYYY-MM-DD`, US Eastern. `""` if no kickoff time is known.
+          example: "2026-10-19"
+
+    CurrentWeek:
+      type: object
+      required: [season, week, season_type]
+      properties:
+        season: { type: integer, example: 2026 }
+        week: { type: integer, description: nflverse week number, as in `/weeks`., example: 7 }
+        season_type:
+          type: integer
+          description: 2 for the regular season, 3 for the postseason. Decode other values defensively.
+          example: 2
 
     Error:
       type: object

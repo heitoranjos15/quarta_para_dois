@@ -13,6 +13,8 @@ with [swift-openapi-generator](https://github.com/apple/swift-openapi-generator)
 | Endpoint | Returns |
 |---|---|
 | `GET /api/seasons` | `[Int]` seasons, ascending |
+| `GET /api/current-week` | `CurrentWeek` (`season`, `week`, `season_type`) |
+| `GET /api/seasons/{year}/calendar` | `[CalendarWeek]` (`week`, `label`, `start_date`, `end_date`) |
 | `GET /api/seasons/{year}/weeks` | `[Int]` weeks (1–18 regular season, 19+ postseason) |
 | `GET /api/seasons/{year}/weeks/{week}/games` | `[Game]` |
 | `GET /api/games/{gameID}` | `GameDetail` (`Game` + `officials` + `odds`) |
