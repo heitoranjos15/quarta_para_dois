@@ -31,7 +31,8 @@ const game: GameDetail = {
     result: null,
   },
 };
-const weather: GameWeather = { status: 'available', source: 'observed', roof_pending: false, summary: 'Clear 56°F → 49°F', hours: [] };
+const hr = (t: number) => ({ time: 'x', condition: 'clear', temperature_f: t, precipitation_in: 0, snowfall_in: 0, wind_mph: 0, gusts_mph: 0 });
+const weather: GameWeather = { status: 'available', source: 'observed', roof_pending: false, summary: 'Clear 56°F → 49°F', hours: [hr(56), hr(49)] };
 
 const renderStrip = (g: GameDetail = game, w: GameWeather | null = weather, loading = false) =>
   render(<NotesStrip game={g} weather={w} weatherLoading={loading} />);
@@ -40,7 +41,8 @@ describe('NotesStrip', () => {
   it('summarizes weather, venue, referee and line', () => {
     renderStrip();
 
-    expect(screen.getByText('Clear 56°F → 49°F')).toBeInTheDocument();
+    expect(screen.getByText('Clear 13°C → 9°C')).toBeInTheDocument();
+    expect(screen.queryByText(/°F/)).not.toBeInTheDocument();
     expect(screen.getByText('Observed')).toBeInTheDocument();
     expect(screen.getByText('Lambeau Field')).toBeInTheDocument();
     expect(screen.getByText('Outdoors')).toBeInTheDocument();
@@ -82,6 +84,6 @@ describe('NotesStrip', () => {
     const hour = (t: number) => ({ time: 'x', condition: '', temperature_f: t, precipitation_in: 0, snowfall_in: 0, wind_mph: 0, gusts_mph: 0 });
     renderStrip(game, { ...weather, summary: '', hours: [hour(56), hour(49)] });
 
-    expect(screen.getByText('56°F → 49°F')).toBeInTheDocument();
+    expect(screen.getByText('13°C → 9°C')).toBeInTheDocument();
   });
 });

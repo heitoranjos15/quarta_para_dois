@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { GameDetail, GameWeather } from '../../api/types';
 import { roofLabel } from './labels';
+import { weatherSummaryC } from './weatherSummary';
 
 const SOURCE_TAG: Record<string, string> = { forecast: 'Forecast', observed: 'Observed' };
 const MINUS = '−';
@@ -22,10 +23,9 @@ function WeatherCell({ weather, loading }: { weather: GameWeather | null; loadin
   if (!weather) return <Missing>Not available</Missing>;
   if (weather.status === 'indoors') return <Value>Indoors</Value>;
   if (weather.status === 'not_yet') return <Missing>Forecast not available yet</Missing>;
-  if (weather.status !== 'available' || (!weather.summary && weather.hours.length === 0)) return <Missing>Not available</Missing>;
+  if (weather.status !== 'available' || weather.hours.length === 0) return <Missing>Not available</Missing>;
   const tag = SOURCE_TAG[weather.source];
-  const temps = weather.hours.map((h) => `${Math.round(h.temperature_f)}°F`);
-  const headline = weather.summary || (temps.length > 1 ? `${temps[0]} → ${temps[temps.length - 1]}` : temps[0]);
+  const headline = weatherSummaryC(weather.hours);
   return (
     <>
       <Value>{headline}</Value>

@@ -158,7 +158,8 @@ Same data as #12, reordered and restyled:
 5. **Weather:**
    - The summary line.
    - A temperature line over the game window, labeled at both ends.
-   - The hourly table (sky, °F, wind, gusts, precipitation). A snow column appears only when snowfall is above 0.
+   - The hourly table (sky, °C, wind, gusts, precipitation). A snow column appears only when snowfall is above 0.
+   - Temperatures show in °C on the web app, converted from the API's °F (which stays unchanged for the iOS client); wind stays in mph and precipitation and snowfall in inches. The summary line is built on the web from the hours.
    - The Forecast or Observed tag, and "Roof decision pending" when it applies.
 
 ### Home scoreboard

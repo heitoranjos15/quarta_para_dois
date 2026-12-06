@@ -23,12 +23,12 @@ describe('WeatherSection', () => {
   });
 
   it('flags a pending roof decision', () => {
-    render(<WeatherSection weather={{ ...base, roof_pending: true, summary: 'Cloudy 60°F' }} />);
+    render(<WeatherSection weather={{ ...base, roof_pending: true, summary: 'Cloudy 60°F', hours: [{ time: '2026-12-20T18:00:00Z', condition: 'cloudy', temperature_f: 60, precipitation_in: 0, snowfall_in: 0, wind_mph: 5, gusts_mph: 9 }] }} />);
 
     expect(screen.getByText('Roof decision pending')).toBeInTheDocument();
   });
 
-  it('renders the summary verbatim, the source tag and hourly values in US units', () => {
+  it('renders the Celsius summary, the source tag and hourly values (wind and rain in US units)', () => {
     render(
       <WeatherSection
         weather={{
@@ -42,10 +42,11 @@ describe('WeatherSection', () => {
       />,
     );
 
-    expect(screen.getByText('Clear 48°F → 44°F, wind gusts to 18 mph')).toBeInTheDocument();
+    expect(screen.getByText('Clear 9°C, wind gusts to 18 mph, 0.10 in precipitation')).toBeInTheDocument();
+    expect(screen.queryByText(/°F/)).not.toBeInTheDocument();
     expect(screen.getByText('Observed')).toBeInTheDocument();
     expect(screen.getByText('Clear')).toBeInTheDocument();
-    expect(screen.getByText('48°F')).toBeInTheDocument();
+    expect(screen.getByText('9°C')).toBeInTheDocument();
     expect(screen.getByText('9 mph, gusts 18 mph')).toBeInTheDocument();
     expect(screen.getByText('0.10 in')).toBeInTheDocument();
     expect(screen.queryByText(/in snow/)).not.toBeInTheDocument();
@@ -107,7 +108,9 @@ describe('WeatherSection', () => {
       />,
     );
 
-    expect(screen.getAllByText(/in snow/)).toHaveLength(2);
+    const rows = screen.getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    rows.forEach((r) => expect(r).toHaveTextContent(/in snow/));
   });
 
   it('draws the temperature line with first and last labels', () => {
@@ -124,7 +127,7 @@ describe('WeatherSection', () => {
       />,
     );
 
-    expect(screen.getByText('56°')).toBeInTheDocument();
-    expect(screen.getByText('49°')).toBeInTheDocument();
+    expect(screen.getByText('13°')).toBeInTheDocument();
+    expect(screen.getByText('9°')).toBeInTheDocument();
   });
 });

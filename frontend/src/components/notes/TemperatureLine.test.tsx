@@ -17,10 +17,11 @@ describe('TemperatureLine', () => {
   it('labels the first and last points and draws one polyline', () => {
     const { container } = render(<TemperatureLine hours={[56, 54, 52, 51, 49].map((t, i) => hour(i, t))} />);
 
-    expect(screen.getByText('56°')).toBeInTheDocument();
-    expect(screen.getByText('49°')).toBeInTheDocument();
+    expect(screen.getByText('13°')).toBeInTheDocument();
+    expect(screen.getByText('9°')).toBeInTheDocument();
     expect(container.querySelectorAll('polyline')).toHaveLength(1);
-    expect(screen.queryByText('52°')).not.toBeInTheDocument();
+    expect(screen.queryByText(/°F/)).not.toBeInTheDocument();
+    expect(screen.queryByText('11°')).not.toBeInTheDocument();
   });
 
   it('renders nothing without hours', () => {
