@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -574,5 +575,8 @@ func TestGameBoxScoreHandler(t *testing.T) {
 
 	assert.Equal(t, http.StatusNotFound, get(gs, "2024_01_XXX_YYY").Code)
 	assert.Equal(t, http.StatusBadRequest, get(gs, "bogus").Code)
-	assert.Equal(t, http.StatusServiceUnavailable, get(&fakeGameService{games: gs.games, boxErr: errors.New("boom")}, "2024_01_DEN_LAC").Code)
+	// ESPN failing is a 503, never the 404 "not available yet".
+	w = get(&fakeGameService{games: gs.games, boxErr: fmt.Errorf("ESPN summary for box score: %w", errors.New("ESPN returned status 500"))}, "2024_01_DEN_LAC")
+	assert.Equal(t, http.StatusServiceUnavailable, w.Code)
+	assert.JSONEq(t, `{"error":"failed to fetch box score"}`, w.Body.String())
 }

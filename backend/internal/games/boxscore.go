@@ -3,13 +3,15 @@ package games
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 
 	"quarta-para-dois/backend/internal/nflverse"
 )
 
-// ErrBoxScoreNotAvailable means ESPN has no box score for the game: no ESPN id or no summary.
+// ErrBoxScoreNotAvailable means ESPN has no box score for the game: it has no ESPN id.
+// ESPN failing to answer is a plain error, an upstream failure rather than "not available yet".
 var ErrBoxScoreNotAvailable = errors.New("box score not available")
 
 // PlaysSource loads a game's play-by-play, used for per-player EPA.
@@ -58,8 +60,7 @@ func (s *Service) BoxScore(ctx context.Context, gameID string) (BoxScore, error)
 	}
 	sum, err := s.es.Summary(ctx, g.ESPNID)
 	if err != nil {
-		slog.Warn("ESPN summary unavailable; no box score", "game_id", gameID, "err", err)
-		return BoxScore{}, ErrBoxScoreNotAvailable
+		return BoxScore{}, fmt.Errorf("ESPN summary for box score: %w", err)
 	}
 
 	epa := s.playerEPA(ctx, gameID)
@@ -69,7 +70,7 @@ func (s *Service) BoxScore(ctx context.Context, gameID string) (BoxScore, error)
 	}
 	for _, c := range sum.Players {
 		out := BoxCategory{
-			Team: c.Team, Category: c.Name, Labels: c.Labels, Totals: c.Totals,
+			Team: c.Team, Category: c.Name, Labels: orEmpty(c.Labels), Totals: orEmpty(c.Totals),
 			Athletes: make([]BoxAthlete, 0, len(c.Athletes)),
 		}
 		short := make([]string, len(c.Athletes))
@@ -81,7 +82,7 @@ func (s *Service) BoxScore(ctx context.Context, gameID string) (BoxScore, error)
 		var total float64
 		matched := false
 		for i, a := range c.Athletes {
-			ba := BoxAthlete{Name: a.Name, ShortName: short[i], Jersey: a.Jersey, Stats: a.Stats}
+			ba := BoxAthlete{Name: a.Name, ShortName: short[i], Jersey: a.Jersey, Stats: orEmpty(a.Stats)}
 			if seen[short[i]] == 1 { // two athletes with one short name can't be told apart
 				if v, ok := epa[epaKey{c.Team, c.Name, short[i]}]; ok {
 					ba.EPA = &v
@@ -99,12 +100,23 @@ func (s *Service) BoxScore(ctx context.Context, gameID string) (BoxScore, error)
 	return bs, nil
 }
 
+// orEmpty keeps a missing ESPN array an empty JSON array rather than null.
+func orEmpty(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
+
 type epaKey struct{ team, category, name string }
 
 // playerEPA sums play EPA per team, box score category and nflverse short name. It is empty
 // when plays aren't published or can't be loaded.
 func (s *Service) playerEPA(ctx context.Context, gameID string) map[epaKey]float64 {
 	out := map[epaKey]float64{}
+	if s.plays == nil {
+		return out
+	}
 	plays, err := s.plays.GamePlays(ctx, gameID)
 	if err != nil {
 		if !errors.Is(err, nflverse.ErrGameNotFound) {

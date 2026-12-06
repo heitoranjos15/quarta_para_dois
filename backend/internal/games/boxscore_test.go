@@ -2,6 +2,7 @@ package games
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -154,9 +155,12 @@ func TestBoxScore_NotAvailable(t *testing.T) {
 	_, err := svc.BoxScore(context.Background(), "2026_06_A_B")
 	assert.ErrorIs(t, err, ErrBoxScoreNotAvailable)
 
+	// ESPN failing is an upstream error (503), not "not available yet" (404).
 	svc = NewService(sampleIndex(t), detailFake(t, espn.Summary{}, errors.New("espn down")), fakeInjuries{}, &fakeWeather{}, fakePlays{})
 	_, err = svc.BoxScore(context.Background(), "2026_06_DAL_GB")
-	assert.ErrorIs(t, err, ErrBoxScoreNotAvailable)
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, ErrBoxScoreNotAvailable)
+	assert.ErrorContains(t, err, "espn down")
 
 	_, err = svc.BoxScore(context.Background(), "2026_06_XXX_YYY")
 	assert.ErrorIs(t, err, ErrNotFound)
@@ -175,4 +179,28 @@ func TestBoxScore_ScheduledGameIsEmptyNotNull(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotNil(t, bs.TeamStats)
 	assert.NotNil(t, bs.Players)
+}
+
+func TestBoxScore_NilArraysMarshalEmpty(t *testing.T) {
+	sum := espn.Summary{Players: []espn.BoxCategory{{
+		Team: "DAL", Name: "passing", Labels: nil, Totals: nil,
+		Athletes: []espn.BoxAthlete{{Name: "Dak Prescott", FirstName: "Dak", LastName: "Prescott", Stats: nil}},
+	}}}
+	bs, err := boxService(t, sum, fakePlays{}).BoxScore(context.Background(), "2026_06_DAL_GB")
+	require.NoError(t, err)
+	raw, err := json.Marshal(bs)
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), `"totals":[]`)
+	assert.Contains(t, string(raw), `"labels":[]`)
+	assert.Contains(t, string(raw), `"stats":[]`)
+}
+
+func TestBoxScore_NilPlaysSourceEPANull(t *testing.T) {
+	sum := espn.Summary{Players: []espn.BoxCategory{cat("DAL", "passing", ath("Dak", "Prescott"))}}
+	svc := NewService(sampleIndex(t), detailFake(t, sum, nil), fakeInjuries{}, &fakeWeather{}, nil)
+	bs, err := svc.BoxScore(context.Background(), "2026_06_DAL_GB")
+	require.NoError(t, err)
+	pass := findCat(t, bs, "DAL", "passing")
+	assert.Nil(t, pass.TotalEPA)
+	assert.Nil(t, pass.Athletes[0].EPA)
 }
