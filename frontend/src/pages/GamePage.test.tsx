@@ -54,11 +54,11 @@ describe('GamePage ?tab=', () => {
   });
   it('falls back to Summary for an unknown tab', () => {
     open('?tab=bogus');
-    expect(screen.getByText('Team stats available after the game')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Team stats' })).toBeTruthy();
   });
   it('opens Summary by default', () => {
     open('');
-    expect(screen.getByText('Team stats available after the game')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Team stats' })).toBeTruthy();
     expect(screen.queryByText('notes content')).toBeNull();
   });
 });

@@ -1,5 +1,4 @@
 import type { BoxCategory, BoxScore, GameDetail } from '../../api/types';
-import { isNotFound } from '../../utils/http';
 import { useTeamColors } from '../../utils/teamColors';
 import { CategoryTable } from './CategoryTable';
 
@@ -51,14 +50,17 @@ const Message = ({ children }: { children: string }) => <p className="text-ink-2
 export function BoxScoreTab({ box, game, isLoading, error }: BoxScoreTabProps) {
   const colors = useTeamColors(game);
 
+  // The message follows the game's status, never the HTTP code alone: once a game has kicked off,
+  // a missing box score (404, ESPN failing with a 503, or an empty one) is simply not available.
+  const missing = game.status === 'scheduled' ? 'Box score available after kickoff' : 'Not available';
+
   if (isLoading) return <Message>Loading box score...</Message>;
-  if (error && isNotFound(error)) return <Message>Box score available after kickoff</Message>;
-  if (error || !box) return <Message>Not available</Message>;
+  if (error || !box) return <Message>{missing}</Message>;
 
   const away = teamCategories(box.players, game.away_team);
   const home = teamCategories(box.players, game.home_team);
   const categories = ORDER.filter((name) => away.has(name) || home.has(name));
-  if (categories.length === 0) return <Message>Not available</Message>;
+  if (categories.length === 0) return <Message>{missing}</Message>;
 
   return (
     <div className="space-y-8">

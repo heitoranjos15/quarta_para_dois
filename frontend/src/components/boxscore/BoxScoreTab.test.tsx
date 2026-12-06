@@ -190,9 +190,33 @@ describe('BoxScoreTab', () => {
     expect(tableFor('DAL Passing').parentElement?.className).toMatch(/overflow-x-auto/);
   });
 
-  it('says the box score is available after kickoff on a 404', () => {
-    renderTab({ box: undefined, error: { response: { status: 404 } } });
+  it('says the box score is available after kickoff for a scheduled game on a 404', () => {
+    renderTab({ game: { ...GAME, status: 'scheduled' }, box: undefined, error: { response: { status: 404 } } });
     expect(screen.getByText('Box score available after kickoff')).toBeTruthy();
+  });
+
+  it('says the box score is available after kickoff for a scheduled game with an empty box score', () => {
+    renderTab({ game: { ...GAME, status: 'scheduled' }, box: { team_stats: [], players: [] } });
+    expect(screen.getByText('Box score available after kickoff')).toBeTruthy();
+  });
+
+  it('says Not available, never "after kickoff", for a final game on a 503, a 404 or an empty box score', () => {
+    const final = { ...GAME, status: 'final' } as GameDetail;
+    for (const over of [
+      { error: { response: { status: 503 } }, box: undefined },
+      { error: { response: { status: 404 } }, box: undefined },
+      { error: null, box: { team_stats: [], players: [] } },
+    ]) {
+      const { unmount } = renderTab({ game: final, ...over });
+      expect(screen.getByText('Not available')).toBeTruthy();
+      expect(screen.queryByText(/after kickoff/)).toBeNull();
+      unmount();
+    }
+  });
+
+  it('says Not available for a live game on a 404', () => {
+    renderTab({ game: { ...GAME, status: 'in_progress' }, box: undefined, error: { response: { status: 404 } } });
+    expect(screen.getByText('Not available')).toBeTruthy();
   });
 
   it('says Not available for other errors and for missing data', () => {

@@ -16,7 +16,7 @@ export function SummaryTab({ game }: { game: Game }) {
         {isLoading ? (
           <p className="text-ink-2">Loading team stats...</p>
         ) : pairs.length === 0 ? (
-          <p className="text-ink-2">Team stats available after the game</p>
+          <p className="text-ink-2">{game.status === 'scheduled' ? 'Team stats available after kickoff' : 'Not available'}</p>
         ) : (
           <>
             <div className="mb-3 flex justify-between text-sm font-semibold text-ink">
