@@ -139,3 +139,10 @@ body {
     background-color: var(--text-muted);
   }
 }
+.field-header {
+  background-color: #285233;
+}
+
+.dark .field-header {
+  background-color: #1a3a24;
+}
