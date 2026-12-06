@@ -222,3 +222,38 @@ func countKey(t *testing.T, raw []byte, key string) int {
 	}
 	return n
 }
+
+// hangingFake is an ESPN whose summary hangs until the caller gives up.
+type hangingFake struct{ *fakeESPN }
+
+func (f hangingFake) Summary(ctx context.Context, _ string) (espn.Summary, error) {
+	<-ctx.Done()
+	return espn.Summary{}, ctx.Err()
+}
+
+func TestWeek_HangingSummaryTimesOut(t *testing.T) {
+	assert.Equal(t, 3*time.Second, closingOddsTimeout)
+	defer func(d time.Duration) { closingOddsTimeout = d }(closingOddsTimeout)
+	closingOddsTimeout = 50 * time.Millisecond
+
+	g := hangingFake{fakeESPN: newFake(t)}
+	g.scoreboards[[3]int{2026, 2, 6}] = eventsFromFixture(t, "scoreboard_week6_final.json")
+	svc := NewService(sampleIndex(t), g, fakeInjuries{}, &fakeWeather{}, nil)
+
+	type result struct {
+		gs  []Game
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		gs, err := svc.Week(context.Background(), 2026, 6)
+		done <- result{gs, err}
+	}()
+	select {
+	case r := <-done:
+		require.NoError(t, r.err)
+		assert.Nil(t, findGame(t, r.gs, "2026_06_DAL_GB").Odds)
+	case <-time.After(5 * time.Second):
+		t.Fatal("a hanging ESPN summary stalled the week list")
+	}
+}
