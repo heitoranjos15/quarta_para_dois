@@ -144,20 +144,23 @@ func computeDriveDetail(plays []nflverse.Play, lastQuarter int) DriveDetail {
 	for _, p := range plays {
 		totalYards += p.YardsGained
 		playDetails = append(playDetails, PlayDetail{
-			PlayID:        p.PlayID,
-			Quarter:       p.Quarter,
-			Down:          p.Down,
-			Distance:      p.YardsToGo,
-			Yardline:      p.Yardline100,
-			PlayType:      p.PlayType,
-			Description:   p.Description,
-			EPA:           p.EPA,
-			Passer:        p.PasserPlayerName,
-			Receiver:      p.ReceiverPlayerName,
-			Rusher:        p.RusherPlayerName,
-			Tackler:       p.TacklerPlayerName,
-			IsScoringPlay: p.Touchdown == 1,
-			DriveID:       p.FixedDrive,
+			PlayID:               p.PlayID,
+			Quarter:              p.Quarter,
+			Down:                 p.Down,
+			Distance:             p.YardsToGo,
+			Yardline:             p.Yardline100,
+			PlayType:             p.PlayType,
+			Description:          p.Description,
+			EPA:                  p.EPA,
+			Passer:               p.PasserPlayerName,
+			Receiver:             p.ReceiverPlayerName,
+			Rusher:               p.RusherPlayerName,
+			Tackler:              p.TacklerPlayerName,
+			IsScoringPlay:        p.Touchdown == 1,
+			DriveID:              p.FixedDrive,
+			YardsGained:          p.YardsGained,
+			GameSecondsRemaining: p.GameSecondsRemaining,
+			Posteam:              p.Posteam,
 		})
 	}
 

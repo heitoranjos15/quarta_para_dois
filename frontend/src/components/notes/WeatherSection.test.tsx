@@ -23,12 +23,12 @@ describe('WeatherSection', () => {
   });
 
   it('flags a pending roof decision', () => {
-    render(<WeatherSection weather={{ ...base, roof_pending: true, summary: 'Cloudy 60°F' }} />);
+    render(<WeatherSection weather={{ ...base, roof_pending: true, summary: 'Cloudy 60°F', hours: [{ time: '2026-12-20T18:00:00Z', condition: 'cloudy', temperature_f: 60, precipitation_in: 0, snowfall_in: 0, wind_mph: 5, gusts_mph: 9 }] }} />);
 
     expect(screen.getByText('Roof decision pending')).toBeInTheDocument();
   });
 
-  it('renders the summary verbatim, the source tag and hourly values in US units', () => {
+  it('renders the Celsius summary, the source tag and hourly values (wind and rain in US units)', () => {
     render(
       <WeatherSection
         weather={{
@@ -42,10 +42,11 @@ describe('WeatherSection', () => {
       />,
     );
 
-    expect(screen.getByText('Clear 48°F → 44°F, wind gusts to 18 mph')).toBeInTheDocument();
+    expect(screen.getByText('Clear 9°C, wind gusts to 18 mph, 0.10 in precipitation')).toBeInTheDocument();
+    expect(screen.queryByText(/°F/)).not.toBeInTheDocument();
     expect(screen.getByText('Observed')).toBeInTheDocument();
     expect(screen.getByText('Clear')).toBeInTheDocument();
-    expect(screen.getByText('48°F')).toBeInTheDocument();
+    expect(screen.getByText('9°C')).toBeInTheDocument();
     expect(screen.getByText('9 mph, gusts 18 mph')).toBeInTheDocument();
     expect(screen.getByText('0.10 in')).toBeInTheDocument();
     expect(screen.queryByText(/in snow/)).not.toBeInTheDocument();
@@ -74,5 +75,59 @@ describe('WeatherSection', () => {
 
     expect(screen.queryByText(/0%/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Clear/)).not.toBeInTheDocument();
+  });
+
+  it('shows no snow column when no hour has snowfall', () => {
+    render(
+      <WeatherSection
+        weather={{
+          ...base,
+          summary: 'Clear',
+          hours: [
+            { time: '2026-12-20T18:00:00Z', condition: 'clear', temperature_f: 40, precipitation_in: 0, snowfall_in: 0, wind_mph: 5, gusts_mph: 9 },
+            { time: '2026-12-20T19:00:00Z', condition: 'clear', temperature_f: 38, precipitation_in: 0, snowfall_in: 0, wind_mph: 5, gusts_mph: 9 },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.queryByText(/in snow/)).not.toBeInTheDocument();
+  });
+
+  it('shows the snow column on every hour when any hour has snowfall', () => {
+    render(
+      <WeatherSection
+        weather={{
+          ...base,
+          summary: 'Snow',
+          hours: [
+            { time: '2026-12-20T18:00:00Z', condition: 'snow', temperature_f: 30, precipitation_in: 0.1, snowfall_in: 1.5, wind_mph: 5, gusts_mph: 9 },
+            { time: '2026-12-20T19:00:00Z', condition: 'clear', temperature_f: 29, precipitation_in: 0, snowfall_in: 0, wind_mph: 5, gusts_mph: 9 },
+          ],
+        }}
+      />,
+    );
+
+    const rows = screen.getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    rows.forEach((r) => expect(r).toHaveTextContent(/in snow/));
+  });
+
+  it('draws the temperature line with first and last labels', () => {
+    render(
+      <WeatherSection
+        weather={{
+          ...base,
+          summary: 'Clear',
+          hours: [
+            { time: '2026-12-20T18:00:00Z', condition: 'clear', temperature_f: 56, precipitation_in: 0, snowfall_in: 0, wind_mph: 5, gusts_mph: 9 },
+            { time: '2026-12-20T19:00:00Z', condition: 'clear', temperature_f: 49, precipitation_in: 0, snowfall_in: 0, wind_mph: 5, gusts_mph: 9 },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('13°')).toBeInTheDocument();
+    expect(screen.getByText('9°')).toBeInTheDocument();
   });
 });

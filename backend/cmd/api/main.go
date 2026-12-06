@@ -64,7 +64,7 @@ func main() {
 		GamesCSVURL:  cfg.GamesCSVURL,
 	})
 	espnClient := espn.NewClient(sharedCache, espn.Options{BaseURL: cfg.ESPNBaseURL})
-	gameService := games.NewService(nflClient, espnClient, nflClient, weather.NewClient(sharedCache, weather.Options{}))
+	gameService := games.NewService(nflClient, espnClient, nflClient, weather.NewClient(sharedCache, weather.Options{}), nflClient)
 
 	r := chi.NewRouter()
 	r.Use(chimiddleware.RequestID)
@@ -79,6 +79,8 @@ func main() {
 	r.Route("/api", func(r chi.Router) {
 		// Seasons
 		r.Get("/seasons", handlers.SeasonsListHandler(gameService))
+		r.Get("/current-week", handlers.CurrentWeekHandler(gameService))
+		r.Get("/seasons/{year}/calendar", handlers.SeasonCalendarHandler(gameService))
 		r.Get("/seasons/{year}/weeks", handlers.SeasonsWeeksHandler(gameService))
 		r.Get("/seasons/{year}/weeks/{week}/games", handlers.SeasonsGamesHandler(gameService))
 
@@ -87,6 +89,7 @@ func main() {
 		r.Get("/games/{gameID}/plays", handlers.GamePlaysHandler(nflClient))
 		r.Get("/games/{gameID}/drives", handlers.GameDrivesHandler(nflClient))
 		r.Get("/games/{gameID}/injuries", handlers.GameInjuriesHandler(gameService))
+		r.Get("/games/{gameID}/boxscore", handlers.GameBoxScoreHandler(gameService))
 		r.Get("/games/{gameID}/weather", handlers.GameWeatherHandler(gameService))
 		r.Get("/games/{gameID}", handlers.GameDetailHandler(gameService))
 

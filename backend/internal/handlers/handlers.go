@@ -21,11 +21,14 @@ import (
 type GameService interface {
 	Seasons(ctx context.Context) ([]int, error)
 	Weeks(ctx context.Context, season int) ([]int, error)
+	Calendar(ctx context.Context, season int) ([]games.CalendarWeek, error)
+	CurrentWeek(ctx context.Context) (games.CurrentWeek, error)
 	Week(ctx context.Context, season, week int) ([]games.Game, error)
 	Game(ctx context.Context, gameID string) (games.Game, error)
 	GameDetail(ctx context.Context, gameID string) (games.GameDetail, error)
 	Injuries(ctx context.Context, gameID string) (games.GameInjuries, error)
 	Weather(ctx context.Context, gameID string) (games.GameWeather, error)
+	BoxScore(ctx context.Context, gameID string) (games.BoxScore, error)
 	TeamGames(ctx context.Context, abbr string, season int) ([]games.Game, error)
 }
 
@@ -123,6 +126,40 @@ func SeasonsWeeksHandler(gs GameService) http.HandlerFunc {
 	}
 }
 
+// SeasonCalendarHandler serves each week's label and Eastern-time date range.
+func SeasonCalendarHandler(gs GameService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		year, err := strconv.Atoi(chi.URLParam(r, "year"))
+		if err != nil || year < 1999 {
+			respondError(w, "invalid season", http.StatusBadRequest)
+			return
+		}
+		weeks, err := gs.Calendar(r.Context(), year)
+		if err != nil {
+			slog.Error("season calendar", "season", year, "err", err)
+			respondError(w, "failed to fetch calendar", http.StatusServiceUnavailable)
+			return
+		}
+		if weeks == nil {
+			weeks = []games.CalendarWeek{}
+		}
+		respond(w, weeks, false, year, http.StatusOK)
+	}
+}
+
+// CurrentWeekHandler serves the week the scoreboard should open on.
+func CurrentWeekHandler(gs GameService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		cw, err := gs.CurrentWeek(r.Context())
+		if err != nil {
+			slog.Error("current week", "err", err)
+			respondError(w, "failed to determine the current week", http.StatusServiceUnavailable)
+			return
+		}
+		respond(w, cw, false, cw.Season, http.StatusOK)
+	}
+}
+
 func SeasonsGamesHandler(gs GameService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		year, err := strconv.Atoi(chi.URLParam(r, "year"))
@@ -168,6 +205,29 @@ func GameDetailHandler(gs GameService) http.HandlerFunc {
 			return
 		}
 		respond(w, detail, false, detail.Season, http.StatusOK)
+	}
+}
+
+func GameBoxScoreHandler(gs GameService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		gameID := chi.URLParam(r, "gameID")
+		season, _, ok := parseGameID(gameID)
+		if !ok {
+			respondError(w, "invalid game id", http.StatusBadRequest)
+			return
+		}
+		bs, err := gs.BoxScore(r.Context(), gameID)
+		switch {
+		case errors.Is(err, games.ErrBoxScoreNotAvailable):
+			respondError(w, "box score not available yet", http.StatusNotFound)
+		case errors.Is(err, games.ErrNotFound):
+			respondError(w, "game not found", http.StatusNotFound)
+		case err != nil:
+			slog.Error("fetch box score", "game_id", gameID, "err", err)
+			respondError(w, "failed to fetch box score", http.StatusServiceUnavailable)
+		default:
+			respond(w, bs, false, season, http.StatusOK)
+		}
 	}
 }
 

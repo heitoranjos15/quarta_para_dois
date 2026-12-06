@@ -49,6 +49,7 @@ func parseKickoff(day, clock string) time.Time {
 
 type GameIndex struct {
 	byGameID map[string]GameRef
+	byWeek   map[[2]int][]GameRef
 	byESPNID map[string]GameRef
 	// gameType of any game in a (season, week); all games of a week share a ESPN week mapping
 	weekType map[[2]int]string
@@ -76,6 +77,7 @@ func ParseGamesCSV(r io.Reader) (*GameIndex, error) {
 	ix := &GameIndex{
 		byGameID: map[string]GameRef{},
 		byESPNID: map[string]GameRef{},
+		byWeek:   map[[2]int][]GameRef{},
 		weekType: map[[2]int]string{},
 	}
 	for {
@@ -111,6 +113,7 @@ func ParseGamesCSV(r io.Reader) (*GameIndex, error) {
 			ix.byESPNID[ref.ESPNID] = ref
 		}
 		ix.weekType[[2]int{season, week}] = ref.GameType
+		ix.byWeek[[2]int{season, week}] = append(ix.byWeek[[2]int{season, week}], ref)
 	}
 	return ix, nil
 }
@@ -148,6 +151,11 @@ func (ix *GameIndex) Weeks(season int) []int {
 	}
 	sort.Ints(out)
 	return out
+}
+
+// WeekGames lists a week's games in games.csv order.
+func (ix *GameIndex) WeekGames(season, week int) []GameRef {
+	return ix.byWeek[[2]int{season, week}]
 }
 
 // ESPNWeek maps an nflverse (season, week) to ESPN's seasontype and week number.

@@ -1,14 +1,16 @@
 # Quarta Para Dois API — Specification
 
-Version 0.2.0 · 2026-12-04
+Version 0.3.0 · 2026-12-05
 
-A read-only JSON API for NFL schedules, scores, team stats, drives, play-by-play and the game Notes: injuries, referee, venue, weather and odds. It covers every season from 1999 on. The machine-readable contract is [`openapi.yaml`](./openapi.yaml), and this document describes the same API in prose.
+A read-only JSON API for NFL schedules, scores, team stats, box scores, drives, play-by-play and the game Notes: injuries, referee, venue, weather and odds. It covers every season from 1999 on. The machine-readable contract is [`openapi.yaml`](./openapi.yaml), and this document describes the same API in prose.
 
-**New in 0.2.0:**
-- `GET /api/games/{gameID}` now returns `officials` and `odds`.
-- New `GET /api/games/{gameID}/injuries`.
-- New `GET /api/games/{gameID}/weather`.
-- `GET /api/games/{gameID}/notes` is **removed**.
+**New in 0.3.0** (all additive; nothing from 0.2.0 is renamed or removed):
+- New `GET /api/current-week` and `GET /api/seasons/{year}/calendar`.
+- New `GET /api/games/{gameID}/boxscore`, with EPA per player.
+- `Game` gains records, line score, broadcast, leaders, odds, team colors and the live clock.
+- `PlayDetail` gains `yards_gained`, `game_seconds_remaining` and `posteam`.
+
+See section 5 for the full list of changes since 0.1.0.
 
 ---
 
@@ -59,11 +61,14 @@ Errors return a non-2xx status and `{ "error": "<message>" }`.
 | Endpoint | Returns | Errors |
 |---|---|---|
 | `GET /api/seasons` | `[Int]` ascending | 503 |
+| `GET /api/current-week` **(new)** | `CurrentWeek` | 503 |
+| `GET /api/seasons/{year}/calendar` **(new)** | `[CalendarWeek]` ascending | 400, 503 |
 | `GET /api/seasons/{year}/weeks` | `[Int]` ascending | 400, 503 |
 | `GET /api/seasons/{year}/weeks/{week}/games` | `[Game]` | 400, 404, 503 |
 | `GET /api/games/{gameID}` | `GameDetail` | 400, 404, 503 |
 | `GET /api/games/{gameID}/injuries` **(new)** | `GameInjuries` | 400, 404, 503 |
 | `GET /api/games/{gameID}/weather` **(new)** | `GameWeather` | 400, 404, 503 |
+| `GET /api/games/{gameID}/boxscore` **(new)** | `BoxScore` | 400, 404, 503 |
 | `GET /api/games/{gameID}/stats` | `TeamComparisonStats` | 400, 404, 503 |
 | `GET /api/games/{gameID}/plays?quarter=&drive=` | `[QuarterPlays]` | 400, 404, 503 |
 | `GET /api/games/{gameID}/drives` | `DriveSummaryResponse` | 400, 404, 503 |
@@ -73,6 +78,8 @@ Errors return a non-2xx status and `{ "error": "<message>" }`.
 Endpoint notes:
 
 - **`/seasons`:** `meta.season` is the latest season.
+- **`/current-week`:** `{"season": 2026, "week": 7, "season_type": 2}`; `meta.season` equals `season`. It is the latest week whose first game (earliest kickoff) is final on ESPN, so a week becomes current once its Thursday game ends. Before any game of the latest season is final it is the previous season's last week. `season_type` is 2 for the regular season, 3 for the postseason. If ESPN is unreachable the answer is 503, not a guess.
+- **`/seasons/{year}/calendar`:** `[{"week": 6, "label": "Week 6", "start_date": "2026-10-15", "end_date": "2026-10-19"}]`. Same weeks as `/weeks`. `label` is "Week N", "Wild Card", "Divisional", "Conference" or "Super Bowl"; treat it as display text. Dates are `YYYY-MM-DD` in US Eastern, from the week's earliest and latest kickoff; both are `""` if no kickoff is known. An unknown season returns `[]`.
 - **`/seasons/{year}/weeks`:** an unknown season returns `[]`.
 - **`/seasons/{year}/weeks/{week}/games`:** an upcoming regular-season week still returns its games (from ESPN). An unknown playoff week returns 404.
 - **`/games/{gameID}`:** if ESPN can't provide the game, it still comes back from nflverse's schedule. In that case `status` may be `""` and scores may be `null`.
@@ -110,10 +117,22 @@ Notation: `T?` means the value can be `null`. "Optional" means the key may be mi
 | `roof` | String, optional | `outdoors`, `dome`, `closed`, `open`; missing when unknown |
 | `surface` | String, optional | e.g. `grass`, `fieldturf`, `sportturf`, `matrixturf`, `a_turf`, `astroturf`, `artificial`; missing when unknown |
 | `stadium_id` | String, optional **(new)** | nflverse stadium ID, e.g. `GNB00` |
+| `home_record`, `away_record` | `TeamRecord`, optional **(new)** | `total`, `home`, `away` (Strings, e.g. `"4-2"`). Left out when ESPN has none. |
+| `linescore` | `LineScore`, optional **(new)** | `home` and `away`: `[Int]` points per period (OT as a fifth entry). Left out before kickoff. |
+| `broadcast` | String, optional **(new)** | First national broadcast, e.g. `NBC` |
+| `leaders` | `[Leader]`, optional **(new)** | Up to one per `category` (`pass`, `rush`, `rec`). Left out when ESPN has none. |
+| `odds` | `Odds`, optional **(new)** | Current line of scheduled and live games; closing line (`closed: true`, with `result`) of final games, in week lists and on game detail. Left out when ESPN has none. On `/games/{gameID}` read `GameDetail.odds`, which is always present. |
+| `home_color`, `away_color` | `TeamColor`, optional **(new)** | `primary` and `alternate`, hex without `#` |
+| `period` | Int, optional **(new)** | Current period; only while `in_progress` |
+| `clock` | String, optional **(new)** | Game clock display; only while `in_progress` |
+
+**Leader:** `category` (String, `pass` / `rush` / `rec`), `scope` (String: `season` while the game is `scheduled`, otherwise `game`), `name`, `position`, `jersey`, `team` (abbreviation), `summary` (String, e.g. `23/41, 276 YDS, 1 TD, 1 INT`). `category` and `scope` may gain values, so decode them as strings.
+
+An absent value is an absent key, never `0` or `""`.
 
 ### 3.2 GameDetail (`/games/{gameID}`) — changed
 
-`GameDetail` is every `Game` field, at the same level, plus:
+`GameDetail` is every `Game` field, at the same level, plus the fields below. The response has one `odds` key, the one below.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -156,6 +175,13 @@ Example (DAL @ GB, 2026 week 6, final, GB won 23–13; only the fields added to 
   "home_team": "GB", "away_team": "DAL",
   "home_score": 23, "away_score": 13,
   "stadium": "Lambeau Field", "roof": "outdoors", "surface": "grass", "stadium_id": "GNB00",
+  "home_record": { "total": "4-2", "home": "2-1", "away": "2-1" },
+  "away_record": { "total": "2-4", "home": "1-2", "away": "1-2" },
+  "linescore": { "home": [7, 10, 3, 3], "away": [0, 0, 7, 6] },
+  "broadcast": "NBC",
+  "leaders": [{ "category": "pass", "scope": "game", "name": "J. Love", "position": "QB", "jersey": "10", "team": "GB", "summary": "23/41, 276 YDS, 1 TD, 1 INT" }],
+  "home_color": { "primary": "204e32", "alternate": "ffb612" },
+  "away_color": { "primary": "002a5c", "alternate": "b0b7bc" },
   "officials": [{ "name": "Craig Wrolstad", "position": "Referee" }],
   "odds": {
     "provider": "DraftKings",
@@ -289,7 +315,35 @@ Example:
 }
 ```
 
-### 3.5 TeamComparisonStats (`/games/{gameID}/stats`)
+### 3.5 BoxScore (`/games/{gameID}/boxscore`) — new
+
+| Field | Type | Notes |
+|---|---|---|
+| `team_stats` | `[BoxTeamStat]` | ESPN's order; `[]` before kickoff |
+| `players` | `[BoxCategory]` | Away team's categories first, then home; `[]` before kickoff |
+
+**BoxTeamStat:** `name` (ESPN key, e.g. `firstDowns`), `label` (e.g. `1st Downs`), `home` and `away` (String, ESPN's display values).
+
+**BoxCategory**
+
+| Field | Type | Notes |
+|---|---|---|
+| `team` | String | Team abbreviation |
+| `category` | String | `passing`, `rushing`, `receiving`, `fumbles`, `defensive`, ... Open string; other values may appear |
+| `labels` | `[String]` | Column headers |
+| `totals` | `[String]` | Team row, aligned with `labels` |
+| `total_epa` | Double? | Sum of the athletes' EPA; `null` when none have one |
+| `athletes` | `[BoxAthlete]` | |
+
+**BoxAthlete:** `name`, `short_name` (nflverse style, e.g. `D.Prescott`), `jersey` (String, may be `""`), `stats` (`[String]`, aligned with `labels`), `epa` (Double?).
+
+EPA rules:
+- Only `passing`, `rushing` and `receiving` have EPA; other categories are always `null`.
+- `epa` is the sum over the player's passes (passing), rushes (rushing) or targets (receiving) in nflverse play-by-play.
+- `epa` and `total_epa` are `null`, **never** `0`, when play-by-play isn't published yet, when no play matched the player, or when two athletes in the same team and category share a `short_name`. Show `null` as "no data".
+- A game with no ESPN id, or whose box score isn't available yet, is a 404 `{"error":"box score not available yet"}`. ESPN failing to answer is a 503 `{"error":"failed to fetch box score"}`.
+
+### 3.6 TeamComparisonStats (`/games/{gameID}/stats`)
 
 `home_team` and `away_team` (String), plus four `TeamUnitStats` objects: `home_offense`, `home_defense`, `away_offense` and `away_defense`. A defense unit holds the stats it allowed to the opposing offense.
 
@@ -303,7 +357,7 @@ Example:
 | `time_of_possession_ns` | Int64 | **Nanoseconds** |
 | `explosive_plays`, `turnovers` | Int | |
 
-### 3.6 QuarterPlays (`/games/{gameID}/plays`)
+### 3.7 QuarterPlays (`/games/{gameID}/plays`)
 
 The response is an array with one entry per quarter: `quarter` (Int, 5 = OT), `plays` (`[PlayDetail]`) and `drives` (`[DriveSummary]?`). `drives` is `null` when no drive started in that quarter.
 
@@ -314,6 +368,9 @@ The response is an array with one entry per quarter: `quarter` (Int, 5 = OT), `p
 | `play_id` | Int | Plays are sorted by this |
 | `quarter`, `down`, `distance` | Int | `down` is 0 for kickoffs, PATs and similar plays |
 | `yardline` | Int | Yards from the **opponent's** end zone: 75 = own 25, 20 = opponent 20 |
+| `yards_gained` | Int | The offense's net yards on the play |
+| `game_seconds_remaining` | Int | Seconds left in the game. Counts down from 3600 in regulation; in overtime it counts from 600 |
+| `posteam` | String | Team with the ball, nflverse abbreviation (e.g. `GB`); `""` when unknown |
 | `play_type` | String | `pass`, `run`, `punt`, `field_goal`, `kickoff`, `extra_point`, `qb_kneel`, `qb_spike`, `no_play`, or `""` |
 | `description` | String | |
 | `epa` | Double? | |
@@ -326,7 +383,7 @@ The response is an array with one entry per quarter: `quarter` (Int, 5 = OT), `p
 
 **DriveSummary:** `drive_id`, `start_yardline`, `end_yardline`, `yards` and `play_count` (Int), `result` (`DriveResult`), and `top_ns` (Int64, nanoseconds).
 
-### 3.7 DriveSummaryResponse (`/games/{gameID}/drives`)
+### 3.8 DriveSummaryResponse (`/games/{gameID}/drives`)
 
 `quarters` is a dictionary keyed by the quarter **as a string** (`"1"`–`"4"`, with `"5"` for OT). Quarters with no drive starts are left out. Sort the keys numerically.
 
@@ -339,9 +396,9 @@ The response is an array with one entry per quarter: `quarter` (Int, 5 = OT), `p
   - `result` (`DriveResult`).
   - `end_play_description`, `end_play_type` (String).
   - `plays` (`[PlayDetail]`).
-  - Inside `/drives`, each play's `drive_*` fields are zero or empty. Read those values from the `DriveDetail` instead.
+  - Inside `/drives`, each play's `drive_*` fields are zero or empty. Read those values from the `DriveDetail` instead. `yards_gained`, `game_seconds_remaining` and `posteam` are filled there too.
 
-### 3.8 DriveResult
+### 3.9 DriveResult
 
 `TOUCHDOWN`, `FIELD_GOAL`, `MISSED_FIELD_GOAL`, `PUNT`, `DOWNS`, `INTERCEPTION`, `FUMBLE_LOST`, `SAFETY`, `END_OF_HALF`, `END_OF_GAME`, `OTHER`, or `""`.
 
@@ -368,7 +425,19 @@ The response is an array with one entry per quarter: `quarter` (Int, 5 = OT), `p
 
 8. **Freshness:** finished games are cached for 30 days and upcoming games for up to an hour. Live games are not cached. To follow a live game, poll `/api/games/{id}` every 30–60 s while it's on screen.
 
-## 5. Changes from 0.1.0
+## 5. Changes
+
+### From 0.2.0 to 0.3.0
+
+| Change | Action for clients |
+|---|---|
+| `GET /api/current-week` added | New model `CurrentWeek`; use it to open the app on the current week |
+| `GET /api/seasons/{year}/calendar` added | New model `CalendarWeek`; week labels and date ranges |
+| `GET /api/games/{id}/boxscore` added | New models `BoxScore`, `BoxTeamStat`, `BoxCategory`, `BoxAthlete`; `epa` is nullable |
+| `Game` gains `home_record`, `away_record`, `linescore`, `broadcast`, `leaders`, `odds`, `home_color`, `away_color`, `period`, `clock` | All optional; decode as optionals. Week lists include closing odds for final games; team schedules don't |
+| `PlayDetail` gains `yards_gained`, `game_seconds_remaining`, `posteam` | Present on `/plays` and `/drives` |
+
+### From 0.1.0 to 0.2.0
 
 | Change | Action for clients |
 |---|---|

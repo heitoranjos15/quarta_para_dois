@@ -13,11 +13,14 @@ with [swift-openapi-generator](https://github.com/apple/swift-openapi-generator)
 | Endpoint | Returns |
 |---|---|
 | `GET /api/seasons` | `[Int]` seasons, ascending |
+| `GET /api/current-week` | `CurrentWeek` (`season`, `week`, `season_type`) |
+| `GET /api/seasons/{year}/calendar` | `[CalendarWeek]` (`week`, `label`, `start_date`, `end_date`) |
 | `GET /api/seasons/{year}/weeks` | `[Int]` weeks (1–18 regular season, 19+ postseason) |
 | `GET /api/seasons/{year}/weeks/{week}/games` | `[Game]` |
 | `GET /api/games/{gameID}` | `GameDetail` (`Game` + `officials` + `odds`) |
 | `GET /api/games/{gameID}/injuries` | `GameInjuries` (`report` + `in_game`) |
 | `GET /api/games/{gameID}/weather` | `GameWeather` (`status` + `hours`) |
+| `GET /api/games/{gameID}/boxscore` | `BoxScore` (`team_stats` + `players`, with per-player EPA) |
 | `GET /api/games/{gameID}/stats` | `TeamComparisonStats` |
 | `GET /api/games/{gameID}/plays?quarter=&drive=` | `[QuarterPlays]` |
 | `GET /api/games/{gameID}/drives` | `DriveSummaryResponse` |
@@ -49,8 +52,8 @@ Errors return a non-2xx status with `{ "error": "game not found" }`.
    - `/drives` `time_of_possession`: `"M:SS"` string (may be `""`).
 3. **Rates are fractions, 0–1** (`success_rate`, `red_zone_pct`, `third_down_pct`...). Multiply by 100 for display.
 4. **Nullable fields:** `home_score`, `away_score`, `epa`, `QuarterPlays.drives` (null when no drive started that quarter), `GameDetail.odds` (null when ESPN has none), `odds.result` (null until the game is final, or when the spread or total line is missing) and every `open` / `close` in an `OddsLine`.
-5. **Optional fields:** `Game.roof`, `Game.surface` and `Game.stadium_id` are left out of the JSON when unknown.
-6. **Empty strings mean unknown:** `status` (`""`), `kickoff`, `espn_id`, `location`, `game_type`, player names on plays.
+5. **Optional fields:** `Game.roof`, `Game.surface`, `Game.stadium_id`, `home_record`, `away_record`, `linescore`, `broadcast`, `leaders`, `odds`, `home_color`, `away_color`, `period` and `clock` are left out of the JSON when unknown (never `0` or `""` as a stand-in). `linescore` is absent before kickoff, and `period` / `clock` appear only while the game is `in_progress`. `leaders[].scope` is `season` for a scheduled game and `game` otherwise, and `leaders[].category` and `scope` may gain values, so decode them as strings. Final games in a week list carry their closing `odds` (`closed: true`); scheduled games carry the current line.
+6. **Empty strings mean unknown:** `status` (`""`), `kickoff`, `espn_id`, `location`, `game_type`, `posteam`, player names on plays.
 7. **`/drives` quarters are a dictionary keyed by string** (`"1"`…`"4"`, `"5"` = overtime). Decode as `[String: QuarterDriveSummary]` and sort the keys numerically.
 8. **Enums should decode leniently.** Use a fallback `unknown` case for `status` and drive `result` so a new value doesn't fail the whole decode.
 9. **`yardline`** is yards from the *opponent's* end zone: 75 = own 25, 20 = opponent 20.
@@ -79,9 +82,20 @@ DAL @ GB, 2026 week 6 (final, GB 23–13):
   "indoor": false,
   "roof": "outdoors",
   "surface": "grass",
-  "stadium_id": "GNB00"
+  "stadium_id": "GNB00",
+  "home_record": { "total": "4-2", "home": "2-1", "away": "2-1" },
+  "away_record": { "total": "2-4", "home": "1-2", "away": "1-2" },
+  "linescore": { "home": [7, 10, 3, 3], "away": [0, 0, 7, 6] },
+  "broadcast": "NBC",
+  "leaders": [
+    { "category": "pass", "scope": "game", "name": "J. Love", "position": "QB", "jersey": "10", "team": "GB", "summary": "23/41, 276 YDS, 1 TD, 1 INT" }
+  ],
+  "home_color": { "primary": "204e32", "alternate": "ffb612" },
+  "away_color": { "primary": "002a5c", "alternate": "b0b7bc" }
 }
 ```
+
+The example shows one leader (a game has up to three, one each for `pass`, `rush` and `rec`) and omits `odds`, which a week list also fills in for a final game. For a game in progress, `period` (e.g. `3`) and `clock` (e.g. `"4:12"`) are added.
 
 `GET /api/games/{gameID}` returns those fields plus (same game; crew shortened to the referee):
 
@@ -119,6 +133,22 @@ DAL @ GB, 2026 week 6 (final, GB 23–13):
 - `report.status` is `available`, `not_published` (no rows for the game's week yet; `home` and `away` are `[]`) or `not_available` (seasons before 2009). Treat the last two as "no data", not "no injuries".
 - Report players are sorted Out, Doubtful, Questionable, other statuses, then no status; ties by name.
 - `in_game` is `null` before kickoff, when ESPN's summary is unavailable, or when it has no play text yet. When present, empty `home`/`away` mean no injuries were noted. Names are as written in play text (e.g. `M.Lloyd`); `clock` is ESPN's game clock as written, not zero-padded (`"1:53"`); `return_quarter` is `0` and `return_clock` is `""` when `returned` is false.
+
+`GET /api/games/{gameID}/boxscore` returns:
+
+```json
+{
+  "team_stats": [{ "name": "firstDowns", "label": "1st Downs", "home": "20", "away": "24" }],
+  "players": [{
+    "team": "DAL", "category": "passing", "labels": ["C/ATT", "YDS"], "totals": ["22/33", "255"], "total_epa": -1.8,
+    "athletes": [{ "name": "Dak Prescott", "short_name": "D.Prescott", "jersey": "4", "stats": ["22/33", "258"], "epa": -1.8 }]
+  }]
+}
+```
+
+- `team_stats` values are ESPN's display strings, one row per stat with `home` and `away` side by side. `players` lists the away team's categories first, then home. `labels`, `totals` and each athlete's `stats` line up by position. Both lists are `[]` before kickoff.
+- `epa` and `total_epa` are only set for `passing`, `rushing` and `receiving`. They are `null` (never `0`) until play-by-play is published, when a player can't be matched by name, and when two athletes in a table share a `short_name`. Show `null` as "no data". `total_epa` sums the athletes that have an EPA.
+- 404 `{"error":"box score not available yet"}` when the game has no ESPN id or its box score isn't available yet; 503 `{"error":"failed to fetch box score"}` when ESPN fails to answer.
 
 `GET /api/games/{gameID}/weather` returns hourly conditions from kickoff to about 3.5 hours later, in US units (°F, mph, inches):
 

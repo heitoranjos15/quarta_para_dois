@@ -8,12 +8,20 @@ export interface Tab {
 
 export interface TabsProps {
   tabs: Tab[];
-  defaultTab: string;
+  /** Controlled: the shown tab. Leave out to let Tabs track it itself. */
+  active?: string;
+  defaultTab?: string;
+  onChange?: (id: string) => void;
   children: React.ReactNode;
 }
 
-export function Tabs({ tabs, defaultTab, children }: TabsProps) {
-  const [active, setActive] = useState(defaultTab);
+export function Tabs({ tabs, active: controlled, defaultTab, onChange, children }: TabsProps) {
+  const [internal, setInternal] = useState(defaultTab ?? tabs[0]?.id ?? '');
+  const active = controlled ?? internal;
+  const setActive = (id: string) => {
+    setInternal(id);
+    onChange?.(id);
+  };
 
   // Find the active tab panel from children
   const activePanel = React.Children.toArray(children).find(
@@ -22,15 +30,17 @@ export function Tabs({ tabs, defaultTab, children }: TabsProps) {
 
   return (
     <div>
-      <div className="flex border-b border-gray-200 dark:border-gray-700">
+      <div role="tablist" className="flex overflow-x-auto border-b border-rule">
         {tabs.map((t) => (
           <button
             key={t.id}
+            role="tab"
+            aria-selected={active === t.id}
             onClick={() => setActive(t.id)}
-            className={`px-4 py-2 border-b-2 font-medium text-sm transition-colors ${
+            className={`shrink-0 px-4 py-2 border-b-2 font-medium text-sm transition-colors ${
               active === t.id
-                ? 'border-nfl-dark text-nfl-dark dark:border-nfl-light dark:text-nfl-light'
-                : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
+                ? 'border-accent text-ink'
+                : 'border-transparent text-ink-3 hover:text-ink-2'
             }`}
           >
             {t.label}

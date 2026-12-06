@@ -8,24 +8,27 @@ import (
 )
 
 type PlayDetail struct {
-	PlayID         int           `json:"play_id"`
-	Quarter        int           `json:"quarter"`
-	Down           int           `json:"down"`
-	Distance       int           `json:"distance"`
-	Yardline       int           `json:"yardline"`
-	PlayType       string        `json:"play_type"`
-	Description    string        `json:"description"`
-	EPA            *float64      `json:"epa"` // nil when nflverse has no value
-	Passer         string        `json:"passer"`
-	Receiver       string        `json:"receiver"`
-	Rusher         string        `json:"rusher"`
-	Tackler        string        `json:"tackler"`
-	IsScoringPlay  bool          `json:"is_scoring_play"`
-	DriveID        int           `json:"drive_id"`
-	DrivePlayCount int           `json:"drive_play_count"`
-	DriveYards     int           `json:"drive_yards"`
-	DriveResult    string        `json:"drive_result"`
-	DriveTOP       time.Duration `json:"drive_top_ns"`
+	PlayID               int           `json:"play_id"`
+	Quarter              int           `json:"quarter"`
+	Down                 int           `json:"down"`
+	Distance             int           `json:"distance"`
+	Yardline             int           `json:"yardline"`
+	YardsGained          int           `json:"yards_gained"`
+	GameSecondsRemaining int           `json:"game_seconds_remaining"`
+	Posteam              string        `json:"posteam"`
+	PlayType             string        `json:"play_type"`
+	Description          string        `json:"description"`
+	EPA                  *float64      `json:"epa"` // nil when nflverse has no value
+	Passer               string        `json:"passer"`
+	Receiver             string        `json:"receiver"`
+	Rusher               string        `json:"rusher"`
+	Tackler              string        `json:"tackler"`
+	IsScoringPlay        bool          `json:"is_scoring_play"`
+	DriveID              int           `json:"drive_id"`
+	DrivePlayCount       int           `json:"drive_play_count"`
+	DriveYards           int           `json:"drive_yards"`
+	DriveResult          string        `json:"drive_result"`
+	DriveTOP             time.Duration `json:"drive_top_ns"`
 }
 
 type DriveSummary struct {
@@ -102,24 +105,27 @@ func playDetails(plays []nflverse.Play, drives map[int]DriveSummary) []PlayDetai
 	for _, p := range plays {
 		d := drives[p.FixedDrive]
 		out = append(out, PlayDetail{
-			PlayID:         p.PlayID,
-			Quarter:        p.Quarter,
-			Down:           p.Down,
-			Distance:       p.YardsToGo,
-			Yardline:       p.Yardline100,
-			PlayType:       p.PlayType,
-			Description:    p.Description,
-			EPA:            p.EPA,
-			Passer:         p.PasserPlayerName,
-			Receiver:       p.ReceiverPlayerName,
-			Rusher:         p.RusherPlayerName,
-			Tackler:        p.TacklerPlayerName,
-			IsScoringPlay:  p.Touchdown == 1,
-			DriveID:        p.FixedDrive,
-			DrivePlayCount: d.PlayCount,
-			DriveYards:     d.Yards,
-			DriveResult:    d.Result,
-			DriveTOP:       d.TOP,
+			PlayID:               p.PlayID,
+			Quarter:              p.Quarter,
+			Down:                 p.Down,
+			Distance:             p.YardsToGo,
+			Yardline:             p.Yardline100,
+			YardsGained:          p.YardsGained,
+			GameSecondsRemaining: p.GameSecondsRemaining,
+			Posteam:              p.Posteam,
+			PlayType:             p.PlayType,
+			Description:          p.Description,
+			EPA:                  p.EPA,
+			Passer:               p.PasserPlayerName,
+			Receiver:             p.ReceiverPlayerName,
+			Rusher:               p.RusherPlayerName,
+			Tackler:              p.TacklerPlayerName,
+			IsScoringPlay:        p.Touchdown == 1,
+			DriveID:              p.FixedDrive,
+			DrivePlayCount:       d.PlayCount,
+			DriveYards:           d.Yards,
+			DriveResult:          d.Result,
+			DriveTOP:             d.TOP,
 		})
 	}
 	return out

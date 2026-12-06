@@ -4,6 +4,9 @@ import type {
   GameDetail,
   GameInjuries,
   GameWeather,
+  BoxScore,
+  CalendarWeek,
+  CurrentWeek,
   TeamComparisonStatsAPI,
   PlayByPlayResponseAPI,
   DriveSummaryResponseAPI,
@@ -80,3 +83,18 @@ export const getDrives = (gameId: string) =>
     .json<APIResponse<DriveSummaryResponseAPI>>()
     .then(extractData)
     .then(mapDriveSummary);
+
+export const getBoxScore = (gameId: string) =>
+  api
+    .get(`api/games/${gameId}/boxscore`)
+    .json<APIResponse<BoxScore>>()
+    .then(extractData);
+
+export const getCalendar = (season: number) =>
+  api
+    .get(`api/seasons/${season}/calendar`)
+    .json<APIResponse<CalendarWeek[]>>()
+    .then(extractData);
+
+export const getCurrentWeek = () =>
+  api.get('api/current-week').json<APIResponse<CurrentWeek>>().then(extractData);

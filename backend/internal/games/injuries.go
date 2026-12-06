@@ -147,7 +147,7 @@ func (s *Service) inGameInjuries(ctx context.Context, g Game) *InGameInjuries {
 			Player: inj.Player, Quarter: inj.Quarter, Clock: inj.Clock,
 			Returned: inj.Returned, ReturnQuarter: inj.ReturnQuarter, ReturnClock: inj.ReturnClock,
 		}
-		switch normalizeAbbr(inj.Team) {
+		switch espn.NormalizeAbbr(inj.Team) {
 		case g.HomeTeam:
 			out.Home = append(out.Home, p)
 		case g.AwayTeam:

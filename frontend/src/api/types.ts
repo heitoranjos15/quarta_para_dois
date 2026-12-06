@@ -19,6 +19,84 @@ export interface Game {
   roof?: string;
   surface?: string;
   stadium_id?: string;
+  home_record?: TeamRecord;
+  away_record?: TeamRecord;
+  linescore?: LineScore;
+  broadcast?: string;
+  leaders?: Leader[];
+  odds?: Odds | null;
+  home_color?: TeamColor;
+  away_color?: TeamColor;
+  period?: number; // only while in_progress; 5 = overtime
+  clock?: string; // only while in_progress
+}
+
+export interface TeamRecord {
+  total: string;
+  home: string;
+  away: string;
+}
+
+export interface LineScore {
+  home: number[];
+  away: number[];
+}
+
+export interface Leader {
+  category: string; // pass | rush | rec
+  scope: string; // season | game
+  name: string;
+  position: string;
+  jersey: string;
+  team: string;
+  summary: string;
+}
+
+export interface TeamColor {
+  primary: string; // hex without '#'
+  alternate: string;
+}
+
+export interface CalendarWeek {
+  week: number;
+  label: string;
+  start_date: string;
+  end_date: string;
+}
+
+export interface CurrentWeek {
+  season: number;
+  week: number;
+  season_type: number;
+}
+
+export interface BoxTeamStat {
+  name: string;
+  label: string;
+  home: string;
+  away: string;
+}
+
+export interface BoxAthlete {
+  name: string;
+  short_name: string;
+  jersey: string;
+  stats: string[];
+  epa: number | null;
+}
+
+export interface BoxCategory {
+  team: string;
+  category: string;
+  labels: string[];
+  totals: string[];
+  total_epa: number | null;
+  athletes: BoxAthlete[];
+}
+
+export interface BoxScore {
+  team_stats: BoxTeamStat[];
+  players: BoxCategory[];
 }
 
 export interface TeamComparisonStats {
@@ -106,6 +184,9 @@ export interface PlayDetail {
   drive_yards: number;
   drive_result: string;
   drive_top: string;
+  yards_gained: number;
+  game_seconds_remaining: number;
+  posteam: string;
 }
 
 export interface PlayDetailAPI extends Omit<PlayDetail, 'drive_top'> {
