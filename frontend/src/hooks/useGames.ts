@@ -18,14 +18,6 @@ export function useGames(season: number, week: number) {
   });
 }
 
-export function useWeeks(season: number) {
-  return useQuery({
-    queryKey: ['weeks', season],
-    queryFn: () => api.getWeeks(season),
-    enabled: !!season,
-  });
-}
-
 export function useSeasons() {
   return useQuery({
     queryKey: ['seasons'],

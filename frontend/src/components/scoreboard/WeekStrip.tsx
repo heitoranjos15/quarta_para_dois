@@ -29,7 +29,7 @@ function WeekPicker({ season, week, calendar }: { season: number; week: number; 
       <button type="button" aria-label="Choose week" onClick={open} className={arrow}>
         ▦
       </button>
-      <dialog ref={ref} aria-label="Choose week" className="w-[min(92vw,22rem)] rounded-lg border border-rule bg-surface p-4 text-ink">
+      <dialog ref={ref} aria-label="Select a week" className="w-[min(92vw,22rem)] rounded-lg border border-rule bg-surface p-4 text-ink">
         <div className="mb-3 flex items-center justify-between gap-2">
           <label className="flex items-center gap-2 text-sm">
             Season
@@ -78,7 +78,9 @@ export function WeekStrip({ season, week, calendar }: { season: number; week: nu
     const box = scroller.current;
     const cur = currentRef.current;
     if (!box || !cur) return;
-    box.scrollLeft = cur.offsetLeft - (box.clientWidth - cur.clientWidth) / 2;
+    const b = box.getBoundingClientRect();
+    const c = cur.getBoundingClientRect();
+    box.scrollLeft += c.left - b.left - (b.width - c.width) / 2;
   }, [season, week, calendar]);
 
   const idx = calendar.findIndex((w) => w.week === week);

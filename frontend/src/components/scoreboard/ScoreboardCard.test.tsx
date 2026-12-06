@@ -43,6 +43,13 @@ describe('ScoreboardCard', () => {
     expect(screen.queryByRole('link', { name: 'Box Score' })).toBeNull();
   });
 
+  it('names the open favorite when the close is pick\'em', () => {
+    const odds = { ...SCHEDULED_GAME.odds!, spread: { open: -2, close: 0 } };
+    renderCard({ ...SCHEDULED_GAME, odds });
+    expect(screen.getByText("Pick'em")).toBeInTheDocument();
+    expect(screen.getByText('from CHI −2')).toBeInTheDocument();
+  });
+
   it('survives a minimal game without placeholders', () => {
     const minimal = {
       game_id: 'g', espn_id: '', season: 2026, week: 1, game_type: 'REG', kickoff: '', status: 'scheduled',

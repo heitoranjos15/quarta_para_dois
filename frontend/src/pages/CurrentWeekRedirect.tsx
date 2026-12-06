@@ -11,14 +11,15 @@ export function CurrentWeekRedirect() {
   const requested = params.season ? Number(params.season) : 0;
   const current = useCurrentWeek();
   const seasons = useSeasons();
-  const otherSeason = !!requested && !!current.data && current.data.season !== requested;
-  const calendar = useCalendar(otherSeason ? requested : 0);
+  const pastSeason = !!requested && !!current.data && requested < current.data.season;
+  const calendar = useCalendar(pastSeason ? requested : 0);
 
   if (current.data) {
     const { season, week } = current.data;
     if (!requested || requested === season) {
       return <Navigate to={`/season/${season}/week/${week}`} replace />;
     }
+    if (requested > season) return <Navigate to={`/season/${requested}/week/1`} replace />;
     const last = calendar.data?.[calendar.data.length - 1];
     if (last) return <Navigate to={`/season/${requested}/week/${last.week}`} replace />;
     if (calendar.isError || calendar.data) {
@@ -30,7 +31,7 @@ export function CurrentWeekRedirect() {
   if (current.isError) {
     const latest = requested || (seasons.data?.length ? Math.max(...seasons.data) : 0);
     if (latest) return <Navigate to={`/season/${latest}/week/1`} replace state={{ currentWeekError: true }} />;
-    if (seasons.isError) return <p className="p-8 text-center text-ink-2">Couldn't find the current week</p>;
+    if (seasons.isError || seasons.data) return <p className="p-8 text-center text-ink-2">Couldn't find the current week</p>;
   }
   return <Skeleton />;
 }

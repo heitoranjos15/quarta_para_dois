@@ -2,29 +2,40 @@ import type { Game, Odds } from '../../api/types';
 
 const MINUS = '−';
 
-/** Signed line text with U+2212 for negatives; "PK" for zero. */
+/** Signed number with U+2212 for negatives (moneylines). */
 export function signed(n: number): string {
-  if (n === 0) return 'PK';
   return `${n < 0 ? MINUS : '+'}${Math.abs(n)}`;
 }
 
+/** Spread text for `team`: "GB −2", "GB +2", or "Pick'em" at zero. */
+export function spreadText(team: string, line: number): string {
+  return line === 0 ? "Pick'em" : `${team} ${signed(line)}`;
+}
+
 export interface SpreadView {
-  favorite: string; // '' = pick'em
   label: string; // "DAL −1.5" | "Pick'em"
-  open: string | null; // signed from the favorite's perspective
+  open: string | null; // from the favorite's perspective ("−1.5"); names the team when the line is now pick'em
+}
+
+/** Signed spread number (U+2212 for negatives). */
+function signedSpread(n: number): string {
+  return n === 0 ? 'PK' : signed(n);
 }
 
 /** The spread is stored as the home team's line; a negative home line means home is favored. */
 export function spreadView(game: Game, odds: Odds): SpreadView | null {
   const line = odds.spread.close ?? odds.spread.open;
   if (line === null) return null;
+  const { open } = odds.spread;
+  if (line === 0) {
+    const text = open === null ? null : open === 0 ? "Pick'em" : open < 0 ? spreadText(game.home_team, open) : spreadText(game.away_team, -open);
+    return { label: "Pick'em", open: text };
+  }
   const homeFav = line < 0;
-  const favorite = line === 0 ? '' : homeFav ? game.home_team : game.away_team;
-  const open = odds.spread.open === null ? null : signed(homeFav || line === 0 ? odds.spread.open : -odds.spread.open);
+  const favorite = homeFav ? game.home_team : game.away_team;
   return {
-    favorite,
-    label: favorite ? `${favorite} ${MINUS}${Math.abs(line)}` : "Pick'em",
-    open,
+    label: `${favorite} ${MINUS}${Math.abs(line)}`,
+    open: open === null ? null : signedSpread(homeFav ? open : -open),
   };
 }
 

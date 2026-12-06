@@ -35,3 +35,19 @@ describe('WeekStrip', () => {
     expect(screen.getByRole('link', { name: /Wild Card/ })).toHaveAttribute('href', '/season/2026/week/19');
   });
 });
+
+describe('WeekStrip centering', () => {
+  it('scrolls the strip so the current item is centered, using rects relative to the scroller', () => {
+    const rect = (left: number, width: number) => ({ left, width, right: left + width, top: 0, bottom: 0, height: 0, x: left, y: 0, toJSON: () => ({}) }) as DOMRect;
+    const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.getAttribute('aria-current') === 'true') return rect(500, 100);
+      if (this.tagName === 'DIV' && this.className.includes('snap-x')) return rect(20, 300);
+      return rect(0, 0);
+    });
+    renderStrip(6);
+    const scroller = screen.getByRole('navigation', { name: 'Weeks' }).querySelector('.snap-x') as HTMLElement;
+    // item center 550, scroller center 170 -> scroll by 380
+    expect(scroller.scrollLeft).toBe(380);
+    spy.mockRestore();
+  });
+});

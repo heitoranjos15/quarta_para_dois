@@ -99,18 +99,6 @@ body {
   @apply bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700;
 }
 
-.week-card {
-  @apply bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 text-center hover:shadow-md hover:border-blue-300 dark:hover:border-blue-600 transition-all;
-}
-
-.game-card {
-  @apply bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden hover:shadow-md transition-shadow;
-}
-
-.game-card-expanded {
-  @apply border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50;
-}
-
 .section-title {
   @apply text-lg font-semibold text-gray-900 dark:text-white mb-4;
 }
@@ -121,14 +109,6 @@ body {
 
 .stat-value {
   @apply font-mono text-sm font-medium text-gray-900 dark:text-white;
-}
-
-.team-score-winner {
-  @apply font-bold text-lg text-green-600 dark:text-green-400;
-}
-
-.team-score-loser {
-  @apply font-bold text-lg text-gray-900 dark:text-white;
 }
 
 .loading-spinner {
