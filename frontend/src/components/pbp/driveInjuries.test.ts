@@ -48,11 +48,11 @@ describe('injuriesByDrive', () => {
   const tags = injuriesByDrive(DRIVES, PLAYS, inGame, TEAMS);
 
   it('puts M.Lloyd (Q1 1:53, elapsed 787) on the drive whose plays span it, with his return', () => {
-    expect(tags.get(4)).toEqual([{ player: 'M.Lloyd', team: 'GB', at: 'Q1 1:53', back: 'Q2 12:44' }]);
+    expect(tags.get(4)).toEqual([{ player: 'M.Lloyd', team: 'GB', at: 'Q1 1:53', back: 'Q2 12:44', elapsed: 787 }]);
   });
 
   it('tags a player who did not return with back null', () => {
-    expect(tags.get(1)).toEqual([{ player: 'K.Turpin', team: 'DAL', at: 'Q1 15:00', back: null }]);
+    expect(tags.get(1)).toEqual([{ player: 'K.Turpin', team: 'DAL', at: 'Q1 15:00', back: null, elapsed: 0 }]);
   });
 
   it('gives no tag to an injury outside every drive', () => {

@@ -6,6 +6,7 @@ export interface InjuryTag {
   team: string;
   at: string; // "Q1 1:53"
   back: string | null; // "Q2 12:44", null when the player did not return
+  elapsed: number; // elapsed game seconds when the injury happened
 }
 
 const moment = (quarter: number, clock: string) => `${quarter >= 5 ? 'OT' : `Q${quarter}`} ${clock}`;
@@ -51,15 +52,30 @@ export function injuriesByDrive(
     ...inGame.away.map((p) => ({ ...p, team: teams.away })),
   ];
   for (const p of all) {
-    const id = driveAt(spans, elapsedFromClock(p.quarter, p.clock));
+    const elapsed = elapsedFromClock(p.quarter, p.clock);
+    const id = driveAt(spans, elapsed);
     if (id === null) continue;
     const tag: InjuryTag = {
       player: p.player,
       team: p.team,
       at: moment(p.quarter, p.clock),
       back: p.returned ? moment(p.return_quarter, p.return_clock) : null,
+      elapsed,
     };
     tags.set(id, [...(tags.get(id) ?? []), tag]);
   }
   return tags;
+}
+
+/** For each injury, the id of the last play of `plays` at or before it. Injuries before every play get none. */
+export function injuryPlays(plays: PlayDetail[], injuries: InjuryTag[]): Map<number, InjuryTag[]> {
+  const byPlay = new Map<number, InjuryTag[]>();
+  for (const tag of injuries) {
+    let match: number | null = null;
+    for (const p of plays) {
+      if (elapsedFromNflverse(p.game_seconds_remaining, p.quarter) <= tag.elapsed) match = p.play_id;
+    }
+    if (match !== null) byPlay.set(match, [...(byPlay.get(match) ?? []), tag]);
+  }
+  return byPlay;
 }

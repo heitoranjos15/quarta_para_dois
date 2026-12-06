@@ -19,8 +19,8 @@ const inGame: InGameInjuries = {
 };
 
 const tags = new Map<number, InjuryTag[]>([
-  [4, [{ player: 'M.Lloyd', team: 'GB', at: 'Q1 1:53', back: 'Q2 12:44' }]],
-  [9, [{ player: 'S.Cisse', team: 'GB', at: 'Q4 8:09', back: null }]],
+  [4, [{ player: 'M.Lloyd', team: 'GB', at: 'Q1 1:53', back: 'Q2 12:44', elapsed: 787 }]],
+  [9, [{ player: 'S.Cisse', team: 'GB', at: 'Q4 8:09', back: null, elapsed: 3111 }]],
 ]);
 
 const renderLanes = (props: Partial<Parameters<typeof InjuryLanes>[0]> = {}) => {

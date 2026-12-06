@@ -34,7 +34,7 @@ const renderList = (props: Partial<Parameters<typeof DriveList>[0]> = {}) =>
       awayTeam="DAL"
       gameScore={{ home: 10, away: 7 }}
       bigPlayDrives={new Set([2])}
-      injuries={new Map([[1, [{ player: 'K.Turpin', team: 'DAL', at: 'Q1 15:00', back: null }]]])}
+      injuries={new Map([[1, [{ player: 'K.Turpin', team: 'DAL', at: 'Q1 15:00', back: null, elapsed: 0 }]]])}
       selection={null}
       {...props}
     />,

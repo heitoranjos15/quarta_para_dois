@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronIcon } from '../ui/ChevronIcon';
 import type { DriveDetail, PlayDetail } from '../../api/types';
 import { epaColor, formatEPA } from '../../utils/epa';
+import { injuryPlays } from './driveInjuries';
 import type { InjuryTag } from './driveInjuries';
 
 /** A request to open a drive. Each request is a new object, so the same drive can be asked for again. */
@@ -56,6 +57,7 @@ export function DriveItem({ drive, bigPlay, injuries, score, selection }: DriveI
   const [seen, setSeen] = useState(selection);
   const rowRef = useRef<HTMLDivElement>(null);
   const result = resultOf(drive.result);
+  const injuredOn = injuryPlays(drive.plays, injuries);
 
   // A new selection of this drive opens it, adjusting state while rendering so it is open before the scroll.
   if (selection !== seen) {
@@ -94,7 +96,7 @@ export function DriveItem({ drive, bigPlay, injuries, score, selection }: DriveI
               <span
                 key={`${j.player}-${j.at}`}
                 title={`Injured ${j.at}`}
-                className="text-[0.7rem] font-semibold text-ink-2 border border-dashed border-current rounded-full px-1.5 whitespace-nowrap before:content-['✚_']"
+                className={INJURY_BADGE}
               >
                 {`Injury · ${j.player} (${j.team})${j.back ? ` · back ${j.back}` : ''}`}
               </span>
@@ -113,7 +115,7 @@ export function DriveItem({ drive, bigPlay, injuries, score, selection }: DriveI
         <div className="p-4 border-t border-grid bg-surface-2">
           <div className="space-y-2 max-h-60 overflow-y-auto">
             {drive.plays.map((play) => (
-              <DrivePlayRow key={play.play_id} play={play} />
+              <DrivePlayRow key={play.play_id} play={play} injuries={injuredOn.get(play.play_id) ?? []} />
             ))}
             <div className="pt-2 border-t border-grid">
               <p className="text-xs text-ink-2 font-medium">END PLAY: {drive.end_play_description}</p>
@@ -135,14 +137,24 @@ function Score({ score }: { score: DriveScore }) {
   );
 }
 
-function DrivePlayRow({ play }: { play: PlayDetail }) {
+const INJURY_BADGE =
+  "text-[0.7rem] font-semibold text-ink-2 border border-dashed border-current rounded-full px-1.5 whitespace-nowrap before:content-['✚_']";
+
+function DrivePlayRow({ play, injuries }: { play: PlayDetail; injuries: InjuryTag[] }) {
   const playTypeIcon = getPlayTypeIcon(play.play_type);
 
   return (
-    <div className="flex items-start gap-2 text-xs">
+    <div data-play-id={play.play_id} className="flex items-start gap-2 text-xs">
       <span className="w-10 font-mono text-ink-3">{play.down}&{play.distance}</span>
       <span className="w-6">{playTypeIcon}</span>
-      <span className="flex-1 text-ink-2">{play.description}</span>
+      <span className="flex-1 text-ink-2">
+        {play.description}
+        {injuries.map((j) => (
+          <span key={`${j.player}-${j.at}`} title={`Injured ${j.at}`} className={`ml-2 inline-block ${INJURY_BADGE}`}>
+            {`Injury · ${j.player} (${j.team})`}
+          </span>
+        ))}
+      </span>
       <span className={`${epaColor(play.epa)} font-mono whitespace-nowrap`}>EPA: {formatEPA(play.epa)}</span>
     </div>
   );
