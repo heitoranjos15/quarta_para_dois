@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import type { GameDetail, GameWeather } from '../../api/types';
+import { spreadChip, spreadView } from '../scoreboard/odds';
 import { roofLabel } from './labels';
 import { weatherSummaryC } from './weatherSummary';
 
 const SOURCE_TAG: Record<string, string> = { forecast: 'Forecast', observed: 'Observed' };
-const MINUS = '−';
 
 function Cell({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -34,17 +34,32 @@ function WeatherCell({ weather, loading }: { weather: GameWeather | null; loadin
   );
 }
 
+const TOTAL_RESULT: Record<string, string> = { over: 'Over', under: 'Under', push: 'Push' };
+
+/** The line from the favorite's side, as on the scoreboard card: "DAL −1.5 · 54.5". Close, else open. */
 function lineLabel(game: GameDetail): string | null {
-  const close = game.odds?.spread.close;
-  if (close === null || close === undefined) return null;
-  if (close === 0) return "Pick'em";
-  return `${game.home_team} ${close < 0 ? `${MINUS}${Math.abs(close)}` : `+${close}`}`;
+  if (!game.odds) return null;
+  const spread = spreadView(game, game.odds)?.label;
+  const total = game.odds.total.close ?? game.odds.total.open;
+  const parts = [spread, total === null ? null : String(total)].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
+}
+
+/** The result once final: "GB covered · Under (36)". */
+function resultLabel(game: GameDetail): string | null {
+  const odds = game.odds;
+  if (game.status !== 'final' || !odds?.result) return null;
+  const sum = game.home_score !== null && game.away_score !== null ? game.home_score + game.away_score : null;
+  const total = TOTAL_RESULT[odds.result.total];
+  const parts = [spreadChip(game, odds), total && sum !== null ? `${total} (${sum})` : null].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
 }
 
 export function NotesStrip({ game, weather, weatherLoading }: { game: GameDetail; weather: GameWeather | null; weatherLoading: boolean }) {
   const referee = game.officials.find((o) => o.position === 'Referee');
   const roofPending = !game.roof && game.status !== 'final';
   const line = lineLabel(game);
+  const result = resultLabel(game);
   return (
     <div className="card grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4">
       <Cell label="Weather">
@@ -63,7 +78,12 @@ export function NotesStrip({ game, weather, weatherLoading }: { game: GameDetail
           <Missing>Not available</Missing>
         )}
       </Cell>
-      <Cell label="Line">{line ? <Value>{line}</Value> : <Missing>Not available</Missing>}</Cell>
+      <Cell label="Line">
+        {line ? <Value>{line}</Value> : <Missing>Not available</Missing>}
+        {result && (
+          <p className="mt-1 inline-block rounded border border-rule px-1.5 text-xs text-ink-2">{result}</p>
+        )}
+      </Cell>
     </div>
   );
 }

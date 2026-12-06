@@ -47,7 +47,7 @@ describe('NotesStrip', () => {
     expect(screen.getByText('Lambeau Field')).toBeInTheDocument();
     expect(screen.getByText('Outdoors')).toBeInTheDocument();
     expect(screen.getByText('Craig Wrolstad')).toBeInTheDocument();
-    expect(screen.getByText('GB +1.5')).toBeInTheDocument();
+    expect(screen.getByText('DAL −1.5 · 54.5')).toBeInTheDocument();
   });
 
   it('labels a forecast', () => {
@@ -76,7 +76,7 @@ describe('NotesStrip', () => {
   it("reads Pick'em for a zero spread", () => {
     renderStrip({ ...game, odds: { ...game.odds!, spread: { open: -1, close: 0 } } });
 
-    expect(screen.getByText("Pick'em")).toBeInTheDocument();
+    expect(screen.getByText("Pick'em · 54.5")).toBeInTheDocument();
     expect(screen.queryByText('GB 0')).not.toBeInTheDocument();
   });
 
@@ -85,5 +85,26 @@ describe('NotesStrip', () => {
     renderStrip(game, { ...weather, summary: '', hours: [hour(56), hour(49)] });
 
     expect(screen.getByText('13°C → 9°C')).toBeInTheDocument();
+  });
+
+  it('shows the line from the favorite, falling back to the open when there is no close', () => {
+    renderStrip({ ...game, odds: { ...game.odds!, spread: { open: -3, close: null }, total: { open: 51.5, close: null } } });
+
+    expect(screen.getByText('GB −3 · 51.5')).toBeInTheDocument();
+  });
+
+  it('adds the result chip for a final game', () => {
+    const result = { favorite: 'DAL', favorite_won: false, spread: 'not_covered', total: 'under' };
+    renderStrip({ ...game, odds: { ...game.odds!, result } });
+
+    expect(screen.getByText('GB covered · Under (36)')).toBeInTheDocument();
+  });
+
+  it('has no result chip before the game is final', () => {
+    const result = { favorite: 'DAL', favorite_won: false, spread: 'not_covered', total: 'under' };
+    renderStrip({ ...game, status: 'in_progress', odds: { ...game.odds!, result } });
+
+    expect(screen.getByText('DAL −1.5 · 54.5')).toBeInTheDocument();
+    expect(screen.queryByText(/covered/)).not.toBeInTheDocument();
   });
 });
