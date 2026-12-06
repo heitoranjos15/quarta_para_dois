@@ -273,8 +273,9 @@ paths:
         (expected points added) of each passer, rusher and receiver from nflverse play-by-play.
         `epa` and `total_epa` are `null` until play-by-play is published, when a player can't be
         matched by name, and for categories other than passing, rushing and receiving; they are never
-        `0` as a stand-in. `team_stats` and `players` are `[]` before kickoff. A game without an ESPN
-        box score is a 404 ("box score not available yet").
+        `0` as a stand-in. `team_stats` and `players` are `[]` before kickoff. A game with no ESPN
+        id, or whose box score isn't available yet, is a 404 ("box score not available yet"); ESPN
+        failing to answer is a 503 ("failed to fetch box score").
       operationId: getGameBoxScore
       parameters:
         - $ref: "#/components/parameters/GameID"

@@ -341,7 +341,7 @@ EPA rules:
 - Only `passing`, `rushing` and `receiving` have EPA; other categories are always `null`.
 - `epa` is the sum over the player's passes (passing), rushes (rushing) or targets (receiving) in nflverse play-by-play.
 - `epa` and `total_epa` are `null`, **never** `0`, when play-by-play isn't published yet, when no play matched the player, or when two athletes in the same team and category share a `short_name`. Show `null` as "no data".
-- A game with no ESPN box score is a 404 `{"error":"box score not available yet"}`.
+- A game with no ESPN id, or whose box score isn't available yet, is a 404 `{"error":"box score not available yet"}`. ESPN failing to answer is a 503 `{"error":"failed to fetch box score"}`.
 
 ### 3.6 TeamComparisonStats (`/games/{gameID}/stats`)
 

@@ -148,7 +148,7 @@ The example shows one leader (a game has up to three, one each for `pass`, `rush
 
 - `team_stats` values are ESPN's display strings, one row per stat with `home` and `away` side by side. `players` lists the away team's categories first, then home. `labels`, `totals` and each athlete's `stats` line up by position. Both lists are `[]` before kickoff.
 - `epa` and `total_epa` are only set for `passing`, `rushing` and `receiving`. They are `null` (never `0`) until play-by-play is published, when a player can't be matched by name, and when two athletes in a table share a `short_name`. Show `null` as "no data". `total_epa` sums the athletes that have an EPA.
-- 404 `{"error":"box score not available yet"}` when ESPN has no box score for the game.
+- 404 `{"error":"box score not available yet"}` when the game has no ESPN id or its box score isn't available yet; 503 `{"error":"failed to fetch box score"}` when ESPN fails to answer.
 
 `GET /api/games/{gameID}/weather` returns hourly conditions from kickoff to about 3.5 hours later, in US units (°F, mph, inches):
 
