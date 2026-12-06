@@ -1,9 +1,8 @@
 import { useLocation, useParams } from 'react-router-dom';
-import { useCalendar, useGames } from '../hooks/useGames';
+import { useCalendar, useCurrentWeek, useGames } from '../hooks/useGames';
 import { DayGroup } from '../components/scoreboard/DayGroup';
 import { groupByDay } from '../components/scoreboard/groupByDay';
-import { WeekStrip } from '../components/scoreboard/WeekStrip';
-import { ThemeToggle } from '../components/ui/ThemeToggle';
+import { FieldHeader } from '../components/scoreboard/FieldHeader';
 
 function Skeleton() {
   return (
@@ -21,22 +20,16 @@ export function ScoreboardPage() {
   const season = Number(params.season);
   const week = Number(params.week);
   const { data: calendar } = useCalendar(season);
+  const { data: current } = useCurrentWeek();
   const { data: games, isLoading, error } = useGames(season, week);
   const fellBack = (location.state as { currentWeekError?: boolean } | null)?.currentWeekError;
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const days = games ? groupByDay(games, timeZone) : [];
 
   return (
     <div className="min-h-screen bg-bg">
-      <header className="border-b border-rule bg-surface">
-        <div className="mx-auto max-w-6xl space-y-2 px-4 py-3">
-          <div className="flex items-center justify-between">
-            <h1 className="text-lg font-bold text-ink">Quarta Para Dois</h1>
-            <ThemeToggle />
-          </div>
-          {calendar && calendar.length > 0 && <WeekStrip season={season} week={week} calendar={calendar} />}
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
+      <FieldHeader season={season} week={week} calendar={calendar ?? []} current={current} days={days} timeZone={timeZone} />
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-8">
         {fellBack && <p className="text-sm text-ink-2">Couldn't find the current week</p>}
         {isLoading ? (
           <Skeleton />
@@ -45,7 +38,7 @@ export function ScoreboardPage() {
         ) : !games || games.length === 0 ? (
           <p className="py-12 text-center text-ink-3">No games found for this week</p>
         ) : (
-          groupByDay(games, timeZone).map((b) => <DayGroup key={b.day} {...b} />)
+          days.map((b) => <DayGroup key={b.day} {...b} />)
         )}
       </main>
     </div>

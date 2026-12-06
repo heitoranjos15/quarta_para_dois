@@ -55,7 +55,7 @@ describe('GameHeader', () => {
   it('takes T from the game score and never invents a 0', () => {
     renderHeader({ ...BASE, home_score: null, linescore: { home: [], away: [0, 0, 7, 6] } });
     const rows = screen.getAllByRole('row');
-    const last = (i: number) => within(rows[i]).getAllByRole('cell').at(-1)!.textContent;
+    const last = (i: number) => within(rows[i]).getAllByRole('cell').slice(-1)[0].textContent;
     expect(last(1)).toBe('13');
     expect(last(2)).toBe('—');
   });
