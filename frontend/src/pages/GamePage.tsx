@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { useGame, useBoxScore } from '../hooks/useGames';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
@@ -35,11 +35,23 @@ export function GamePage() {
   const initialTab = TABS.some((t) => t.id === requested) ? (requested as string) : 'summary';
   const [tab, setTab] = useState(initialTab);
   const [selection, setSelection] = useState<DriveSelection | null>(null);
+  const nextToken = useRef(0);
 
   /** Opens a drive in Play-by-Play, from Big Plays or from elsewhere on the page (Notes). */
   const onSelectDrive = (driveId: number) => {
     setTab('pbp');
-    setSelection({ driveId });
+    nextToken.current += 1;
+    setSelection({ driveId, token: nextToken.current });
+  };
+
+  /** A selection is consumed once, by the drive that scrolled to it. */
+  const onSelectionHandled = useCallback((token: number) => {
+    setSelection((current) => (current?.token === token ? null : current));
+  }, []);
+
+  const onTabChange = (id: string) => {
+    setTab(id);
+    if (id !== 'pbp') setSelection(null);
   };
 
   if (gameLoading) {
@@ -74,7 +86,7 @@ export function GamePage() {
           <Tabs
             tabs={TABS}
             active={tab}
-            onChange={setTab}
+            onChange={onTabChange}
           >
             <TabPanel id="summary">
               <SummaryTab game={game} />
@@ -83,7 +95,12 @@ export function GamePage() {
               <BoxScorePanel game={game} />
             </TabPanel>
             <TabPanel id="pbp">
-              <PlayByPlayTab game={game} selection={selection} onSelectDrive={onSelectDrive} />
+              <PlayByPlayTab
+                game={game}
+                selection={selection}
+                onSelectDrive={onSelectDrive}
+                onSelectionHandled={onSelectionHandled}
+              />
             </TabPanel>
             <TabPanel id="teamstats">
               <TeamStatsPanel game={game} />

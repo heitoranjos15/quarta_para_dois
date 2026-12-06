@@ -5,9 +5,14 @@ import { epaColor, formatEPA } from '../../utils/epa';
 import { injuryPlays } from './driveInjuries';
 import type { InjuryTag } from './driveInjuries';
 
-/** A request to open a drive. Each request is a new object, so the same drive can be asked for again. */
+/**
+ * A request to open a drive. Each request carries a new token, so the same drive can be asked for again.
+ * A selection is consumed once: the drive reports its token as handled and the page drops the selection,
+ * so a drive mounted later (back from another tab or view) neither scrolls nor opens again.
+ */
 export interface DriveSelection {
   driveId: number;
+  token: number;
 }
 
 /** The score after a drive. `scorer` is the side that scored on it, if any. */
@@ -23,6 +28,7 @@ interface DriveItemProps {
   injuries: InjuryTag[];
   score: DriveScore | null;
   selection: DriveSelection | null;
+  onSelectionHandled?: (token: number) => void;
 }
 
 const RESULTS: Record<string, { word: string; dot: string }> = {
@@ -51,30 +57,37 @@ function scrollBehavior(): ScrollBehavior {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth';
 }
 
-export function DriveItem({ drive, bigPlay, injuries, score, selection }: DriveItemProps) {
+export function DriveItem({ drive, bigPlay, injuries, score, selection, onSelectionHandled }: DriveItemProps) {
   const selected = selection?.driveId === drive.drive_id;
   const [expanded, setExpanded] = useState(selected);
+  const [highlighted, setHighlighted] = useState(selected);
   const [seen, setSeen] = useState(selection);
   const rowRef = useRef<HTMLDivElement>(null);
   const result = resultOf(drive.result);
   const injuredOn = injuryPlays(drive.plays, injuries);
 
   // A new selection of this drive opens it, adjusting state while rendering so it is open before the scroll.
+  // A selection that goes away (consumed) leaves the drive as it is.
   if (selection !== seen) {
     setSeen(selection);
-    if (selected) setExpanded(true);
+    if (selection) {
+      setHighlighted(selected);
+      if (selected) setExpanded(true);
+    }
   }
 
   useEffect(() => {
-    if (selected) rowRef.current?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
-  }, [selection, selected]);
+    if (!selection || !selected) return;
+    rowRef.current?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+    onSelectionHandled?.(selection.token);
+  }, [selection, selected, onSelectionHandled]);
 
   return (
     <div
       ref={rowRef}
       id={`drive-${drive.drive_id}`}
-      aria-current={selected ? 'true' : undefined}
-      className={`rounded-md border-b border-grid ${selected ? 'bg-[color-mix(in_srgb,var(--accent)_14%,transparent)]' : ''}`}
+      aria-current={highlighted ? 'true' : undefined}
+      className={`rounded-md border-b border-grid ${highlighted ? 'bg-[color-mix(in_srgb,var(--accent)_14%,transparent)]' : ''}`}
     >
       <button
         type="button"

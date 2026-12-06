@@ -13,6 +13,7 @@ interface DriveListProps {
   bigPlayDrives: Set<number>;
   injuries: Map<number, InjuryTag[]>;
   selection: DriveSelection | null;
+  onSelectionHandled?: (token: number) => void;
 }
 
 /**
@@ -36,7 +37,7 @@ function runningScores(
   return home === gameScore.home && away === gameScore.away ? scores : null;
 }
 
-export function DriveList({ data, homeTeam, awayTeam, gameScore, bigPlayDrives, injuries, selection }: DriveListProps) {
+export function DriveList({ data, homeTeam, awayTeam, gameScore, bigPlayDrives, injuries, selection, onSelectionHandled }: DriveListProps) {
   if (!data) {
     return <div className="card p-8 text-center text-ink-3">Loading drives...</div>;
   }
@@ -64,6 +65,7 @@ export function DriveList({ data, homeTeam, awayTeam, gameScore, bigPlayDrives, 
           bigPlayDrives={bigPlayDrives}
           injuries={injuries}
           selection={selection}
+          onSelectionHandled={onSelectionHandled}
         />
       ))}
     </div>
@@ -79,6 +81,7 @@ interface QuarterDriveAccordionProps {
   bigPlayDrives: Set<number>;
   injuries: Map<number, InjuryTag[]>;
   selection: DriveSelection | null;
+  onSelectionHandled?: (token: number) => void;
 }
 
 function QuarterDriveAccordion({
@@ -90,6 +93,7 @@ function QuarterDriveAccordion({
   bigPlayDrives,
   injuries,
   selection,
+  onSelectionHandled,
 }: QuarterDriveAccordionProps) {
   const holdsSelection = summary.drives.some((d) => d.drive_id === selection?.driveId);
   const [open, setOpen] = useState(quarter <= 2 || holdsSelection);
@@ -142,6 +146,7 @@ function QuarterDriveAccordion({
             injuries={injuries.get(drive.drive_id) ?? []}
             score={scores?.get(drive.drive_id) ?? null}
             selection={selection}
+            onSelectionHandled={onSelectionHandled}
           />
         ))}
       </div>

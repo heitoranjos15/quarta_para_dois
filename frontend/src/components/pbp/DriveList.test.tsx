@@ -90,7 +90,7 @@ describe('DriveList', () => {
         gameScore={{ home: 10, away: 7 }}
         bigPlayDrives={new Set()}
         injuries={new Map()}
-        selection={{ driveId: 11 }}
+        selection={{ driveId: 11, token: 1 }}
       />,
     );
 

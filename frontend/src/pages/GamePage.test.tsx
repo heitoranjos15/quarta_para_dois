@@ -77,4 +77,28 @@ describe('GamePage Play-by-Play', () => {
     expect(document.getElementById('drive-2')).toHaveAttribute('aria-current', 'true');
     expect(screen.getByText('Love to Golden for 37')).toBeInTheDocument();
   });
+
+  it('consumes a drive selection once: leaving and coming back does not scroll or highlight it again', () => {
+    open('?tab=pbp');
+    fireEvent.click(screen.getByRole('button', { name: 'Big Plays' }));
+    fireEvent.click(screen.getByRole('button', { name: /M\.Golden, 37-yard pass/ }));
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Notes' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Play-by-Play' }));
+
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('drive-2')).not.toHaveAttribute('aria-current');
+  });
+
+  it('does not re-open a consumed selection when switching Big Plays and back to Drives', () => {
+    open('?tab=pbp');
+    fireEvent.click(screen.getByRole('button', { name: 'Big Plays' }));
+    fireEvent.click(screen.getByRole('button', { name: /M\.Golden, 37-yard pass/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Big Plays' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Drives' }));
+
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('drive-2')).not.toHaveAttribute('aria-current');
+  });
 });

@@ -23,13 +23,14 @@ interface PlayByPlayTabProps {
   game: Game;
   selection: DriveSelection | null;
   onSelectDrive: (driveId: number) => void;
+  onSelectionHandled?: (token: number) => void;
 }
 
 const Message = ({ children }: { children: string }) => (
   <div className="card p-8 text-center text-ink-3">{children}</div>
 );
 
-export function PlayByPlayTab({ game, selection, onSelectDrive }: PlayByPlayTabProps) {
+export function PlayByPlayTab({ game, selection, onSelectDrive, onSelectionHandled }: PlayByPlayTabProps) {
   const [view, setView] = useState<View>('drives');
   const colors = useTeamColors(game);
   const drives = useDrives(game.game_id);
@@ -86,6 +87,7 @@ export function PlayByPlayTab({ game, selection, onSelectDrive }: PlayByPlayTabP
             bigPlayDrives={bigPlayDrives}
             injuries={injuryTags}
             selection={selection}
+            onSelectionHandled={onSelectionHandled}
           />
         )
       ) : plays.isLoading ? (
