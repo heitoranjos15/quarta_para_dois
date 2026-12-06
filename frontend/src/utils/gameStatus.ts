@@ -6,12 +6,14 @@ const kickoffFormat = new Intl.DateTimeFormat(undefined, {
   timeZoneName: 'short',
 });
 
-/** "Final", "Q3 4:12", or the kickoff time in the viewer's zone. */
+/** "Final", "Q3 4:12", "Halftime", "End of Q3", or the kickoff time in the viewer's zone. */
 export function statusText(game: Game): string {
   if (game.status === 'final') return 'Final';
   if (game.status === 'in_progress') {
     if (!game.period) return 'Live';
-    return `${game.period >= 5 ? 'OT' : `Q${game.period}`}${game.clock ? ` ${game.clock}` : ''}`;
+    const period = game.period >= 5 ? 'OT' : `Q${game.period}`;
+    if (game.clock === '0:00') return game.period === 2 ? 'Halftime' : `End of ${period}`;
+    return `${period}${game.clock ? ` ${game.clock}` : ''}`;
   }
   if (!game.kickoff) return 'Kickoff time not available';
   const date = new Date(game.kickoff);
