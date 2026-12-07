@@ -183,6 +183,7 @@ func TestApply(t *testing.T) {
 			name: "clear empties everything",
 			start: st(func(s *State) {
 				s.Version = 7
+				s.Epoch = "e1"
 				s.Main = Timer{ElapsedMs: 1}
 				s.Games[A] = GameState{Done: true}
 				s.Removed = []string{B}
@@ -193,6 +194,7 @@ func TestApply(t *testing.T) {
 			want: func(t *testing.T, got State) {
 				want := Empty()
 				want.Version = 8
+				want.Epoch = "e1"
 				assert.Equal(t, want, got)
 			},
 		},
@@ -201,6 +203,7 @@ func TestApply(t *testing.T) {
 			start: Empty(),
 			action: Action{Type: "restore", State: func() *State {
 				s := st(func(s *State) {
+					s.Epoch = "old"
 					s.Version = 12
 					s.Main = Timer{ElapsedMs: 1000, StartedAt: ago(time.Hour)}
 					s.Games[A] = GameState{Timer: Timer{ElapsedMs: 500, StartedAt: ago(time.Hour)}}
@@ -213,6 +216,29 @@ func TestApply(t *testing.T) {
 				assert.Equal(t, Timer{ElapsedMs: 500}, got.Games[A].Timer)
 				assert.Equal(t, "", got.Running)
 				assert.Equal(t, 13, got.Version)
+				assert.Equal(t, "old", got.Epoch)
+			},
+		},
+		{
+			name:  "restore after presses on a lost week",
+			start: st(func(s *State) { s.Epoch = "new"; s.Version = 2; s.Main = Timer{ElapsedMs: 5} }),
+			action: Action{Type: "restore", State: func() *State {
+				s := st(func(s *State) { s.Epoch = "old"; s.Version = 40; s.Games[A] = GameState{Done: true} })
+				return &s
+			}()},
+			want: func(t *testing.T, got State) {
+				assert.Equal(t, "old", got.Epoch)
+				assert.Equal(t, 41, got.Version)
+				assert.True(t, got.Games[A].Done)
+				assert.Equal(t, Timer{}, got.Main)
+			},
+		},
+		{
+			name:   "clear keeps the record id",
+			start:  st(func(s *State) { s.Epoch = "e1"; s.Version = 3 }),
+			action: Action{Type: "clear"},
+			want: func(t *testing.T, got State) {
+				assert.Equal(t, "e1", got.Epoch)
 			},
 		},
 	}
@@ -245,7 +271,8 @@ func TestApplyErrors(t *testing.T) {
 		{"reorder duplicate", Empty(), Action{Type: "reorder", Order: []string{A, A}}, ErrInvalidAction},
 		{"reorder other week", Empty(), Action{Type: "reorder", Order: []string{"2025_14_DAL_GB"}}, ErrInvalidAction},
 		{"restore nil state", Empty(), Action{Type: "restore"}, ErrInvalidAction},
-		{"restore over existing state", st(func(s *State) { s.Version = 3 }), Action{Type: "restore", State: &State{}}, ErrConflict},
+		{"restore over the same record", st(func(s *State) { s.Epoch = "e1"; s.Version = 3 }), Action{Type: "restore", State: &State{Epoch: "e1"}}, ErrConflict},
+		{"restore without a record id", Empty(), Action{Type: "restore", State: &State{}}, ErrInvalidAction},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

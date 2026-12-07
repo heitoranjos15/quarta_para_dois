@@ -1,6 +1,7 @@
 import type { Game, PodcastAction, PodcastGame, PodcastState, PodcastTimer } from '../../api/types';
 
 export const EMPTY_PODCAST: PodcastState = {
+  epoch: '',
   version: 0,
   order: [],
   main: { elapsed_ms: 0, started_at: null },
@@ -121,7 +122,7 @@ export function applyAction(state: PodcastState, action: PodcastAction, nowMs: n
       s.order = s.order.filter((id) => !s.removed.includes(id));
       break;
     case 'clear':
-      return { ...structuredClone(EMPTY_PODCAST), version: s.version + 1 };
+      return { ...structuredClone(EMPTY_PODCAST), epoch: s.epoch, version: s.version + 1 };
     case 'restore': {
       // Like the server: paused at the saved values, so the gap since the loss isn't counted.
       const r = structuredClone(action.state);

@@ -52,34 +52,104 @@ describe('usePodcast', () => {
   });
 
   it('saves each server state locally', async () => {
-    getPodcast.mockResolvedValue(resp({ version: 3, removed: [A] }));
+    getPodcast.mockResolvedValue(resp({ epoch: 'e1', version: 3, removed: [A] }));
     const { result } = render();
     await waitFor(() => expect(result.current.state?.version).toBe(3));
     expect(JSON.parse(localStorage.getItem(KEY)!).removed).toEqual([A]);
   });
 
-  it('accepts version 0 and flags lost progress', async () => {
-    const stored: PodcastState = { ...EMPTY_PODCAST, version: 9, games: { [A]: { elapsed_ms: 0, started_at: null, done: true } } };
+  it('flags lost progress when the server has no record', async () => {
+    const stored: PodcastState = { ...EMPTY_PODCAST, epoch: 'e1', version: 9, games: { [A]: { elapsed_ms: 0, started_at: null, done: true } } };
     localStorage.setItem(KEY, JSON.stringify(stored));
-    getPodcast.mockResolvedValueOnce(resp({ version: 9, games: stored.games })).mockResolvedValue(resp({ version: 0 }));
-    postPodcastAction.mockResolvedValue(resp({ ...stored, version: 10 }));
+    getPodcast.mockResolvedValue(resp({ version: 0 }));
     const { result } = render();
-    await waitFor(() => expect(result.current.state?.version).toBe(9));
-    await refetch();
     await waitFor(() => expect(result.current.state?.version).toBe(0));
     expect(result.current.lostProgress).toEqual(stored);
+  });
 
+  it('detects a loss even after the other host pressed first', async () => {
+    const stored: PodcastState = { ...EMPTY_PODCAST, epoch: 'e1', version: 40, games: { [A]: { elapsed_ms: 0, started_at: null, done: true } } };
+    getPodcast.mockResolvedValueOnce(resp(stored)).mockResolvedValue(resp({ epoch: 'e2', version: 1 }));
+    const { result } = render();
+    await waitFor(() => expect(result.current.state?.version).toBe(40));
+    await refetch();
+    await waitFor(() => expect(result.current.state?.epoch).toBe('e2'));
+    expect(result.current.lostProgress).toEqual(stored);
+    expect(JSON.parse(localStorage.getItem(KEY)!).epoch).toBe('e1');
+  });
+
+  it('keeps the backup and the prompt when someone presses during a loss', async () => {
+    const stored: PodcastState = { ...EMPTY_PODCAST, epoch: 'e1', version: 40, removed: [A] };
+    localStorage.setItem(KEY, JSON.stringify(stored));
+    getPodcast.mockResolvedValue(resp({ epoch: 'e2', version: 1 }));
+    postPodcastAction.mockResolvedValue(resp({ epoch: 'e2', version: 2, main: { elapsed_ms: 0, started_at: new Date().toISOString() } }));
+    const { result } = render();
+    await waitFor(() => expect(result.current.lostProgress).toEqual(stored));
+    act(() => result.current.act({ type: 'main_play' }));
+    await waitFor(() => expect(result.current.state?.version).toBe(2));
+    expect(result.current.lostProgress).toEqual(stored);
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual(stored);
+  });
+
+  it('restores the backup', async () => {
+    const stored: PodcastState = { ...EMPTY_PODCAST, epoch: 'e1', version: 9, removed: [A] };
+    localStorage.setItem(KEY, JSON.stringify(stored));
+    getPodcast.mockResolvedValue(resp({ version: 0 }));
+    postPodcastAction.mockResolvedValue(resp({ ...stored, version: 10 }));
+    const { result } = render();
+    await waitFor(() => expect(result.current.lostProgress).toEqual(stored));
     act(() => result.current.restore());
     expect(postPodcastAction).toHaveBeenCalledWith(2026, 14, { type: 'restore', state: stored });
     await waitFor(() => expect(result.current.lostProgress).toBeNull());
+    expect(JSON.parse(localStorage.getItem(KEY)!).version).toBe(10);
+  });
+
+  it('clears the prompt when the other screen restored', async () => {
+    const stored: PodcastState = { ...EMPTY_PODCAST, epoch: 'e1', version: 9, removed: [A] };
+    localStorage.setItem(KEY, JSON.stringify(stored));
+    getPodcast.mockResolvedValueOnce(resp({ epoch: 'e2', version: 1 })).mockResolvedValue(resp({ ...stored, version: 10 }));
+    const { result } = render();
+    await waitFor(() => expect(result.current.lostProgress).toEqual(stored));
+    await refetch();
+    await waitFor(() => expect(result.current.state?.version).toBe(10));
+    expect(result.current.lostProgress).toBeNull();
+  });
+
+  it('dismisses the prompt and forgets the backup', async () => {
+    localStorage.setItem(KEY, JSON.stringify({ ...EMPTY_PODCAST, epoch: 'e1', version: 9, removed: [A] }));
+    getPodcast.mockResolvedValue(resp({ epoch: 'e2', version: 1 }));
+    const { result } = render();
+    await waitFor(() => expect(result.current.lostProgress).not.toBeNull());
+    act(() => result.current.dismissLost());
+    expect(result.current.lostProgress).toBeNull();
+    await refetch();
+    expect(result.current.lostProgress).toBeNull();
+    expect(JSON.parse(localStorage.getItem(KEY)!).epoch).toBe('e2');
   });
 
   it('does not flag after clear', async () => {
-    localStorage.setItem(KEY, JSON.stringify({ ...EMPTY_PODCAST, version: 8, removed: [A] }));
-    getPodcast.mockResolvedValue(resp({ version: 9 }));
+    localStorage.setItem(KEY, JSON.stringify({ ...EMPTY_PODCAST, epoch: 'e1', version: 8, removed: [A] }));
+    getPodcast.mockResolvedValue(resp({ epoch: 'e1', version: 9 }));
     const { result } = render();
     await waitFor(() => expect(result.current.state?.version).toBe(9));
     expect(result.current.lostProgress).toBeNull();
+  });
+
+  it('ignores a poll sent before the last saved press', async () => {
+    let resolvePoll: (r: PodcastResponse) => void = () => {};
+    getPodcast
+      .mockResolvedValueOnce(resp({ epoch: 'e1', version: 1 }))
+      .mockImplementationOnce(() => new Promise((r) => (resolvePoll = r)))
+      .mockResolvedValue(resp({ epoch: 'e1', version: 2 }));
+    postPodcastAction.mockResolvedValue(resp({ epoch: 'e1', version: 2, main: { elapsed_ms: 0, started_at: new Date().toISOString() } }));
+    const { result } = render();
+    await waitFor(() => expect(result.current.state?.version).toBe(1));
+    void client.refetchQueries({ queryKey: ['podcast', 2026, 14] });
+    act(() => result.current.act({ type: 'main_play' }));
+    await waitFor(() => expect(result.current.state?.version).toBe(2));
+    await act(async () => resolvePoll(resp({ epoch: 'e2', version: 0 })));
+    expect(result.current.state?.epoch).toBe('e1');
+    expect(result.current.state?.main.started_at).not.toBeNull();
   });
 
   it('act is optimistic', async () => {

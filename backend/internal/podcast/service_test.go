@@ -82,3 +82,21 @@ func TestServiceConcurrentActions(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 50, got.Version)
 }
+
+func TestServiceStampsRecordID(t *testing.T) {
+	store := &memStore{}
+	svc := NewService(store, fixedNow)
+	first, _, err := svc.Do(context.Background(), season, week, Action{Type: "main_play"})
+	require.NoError(t, err)
+	assert.NotEmpty(t, first.Epoch)
+	second, _, err := svc.Do(context.Background(), season, week, Action{Type: "main_pause"})
+	require.NoError(t, err)
+	assert.Equal(t, first.Epoch, second.Epoch)
+
+	// The record is lost: the next write starts a new one with a different id.
+	store.s = nil
+	third, _, err := svc.Do(context.Background(), season, week, Action{Type: "main_play"})
+	require.NoError(t, err)
+	assert.NotEmpty(t, third.Epoch)
+	assert.NotEqual(t, first.Epoch, third.Epoch)
+}

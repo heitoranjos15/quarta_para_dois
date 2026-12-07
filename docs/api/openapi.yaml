@@ -428,7 +428,7 @@ paths:
                       data: { $ref: "#/components/schemas/PodcastState" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "409":
-          description: "`restore` sent but the week already has state."
+          description: "`restore` sent with a backup of the current record (same `epoch`)."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -579,8 +579,9 @@ components:
             done: { type: boolean }
     PodcastState:
       type: object
-      required: [version, order, main, games, running, removed]
+      required: [epoch, version, order, main, games, running, removed]
       properties:
+        epoch: { type: string, description: 'Record id, set when the server creates it; "" before the first action. A new value means the week was lost.' }
         version: { type: integer }
         order: { type: array, items: { type: string } }
         main: { $ref: "#/components/schemas/PodcastTimer" }

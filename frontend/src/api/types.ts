@@ -384,6 +384,7 @@ export interface PodcastGame extends PodcastTimer {
 }
 
 export interface PodcastState {
+  epoch: string; // id of the server record; changes if the server lost the week
   version: number;
   order: string[];
   main: PodcastTimer;

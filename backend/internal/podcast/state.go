@@ -25,6 +25,9 @@ type GameState struct {
 
 // State is the whole podcast-mode record for one season/week.
 type State struct {
+	// Epoch identifies this record. The server sets a new one when it creates
+	// the record, so a screen can tell the week was lost and started over.
+	Epoch   string               `json:"epoch"`
 	Version int                  `json:"version"`
 	Order   []string             `json:"order"`
 	Main    Timer                `json:"main"`
@@ -140,14 +143,19 @@ func Apply(s State, a Action, season, week int, now time.Time) (State, error) {
 		slices.Sort(s.Removed)
 		s.Order = slices.DeleteFunc(s.Order, func(id string) bool { return slices.Contains(s.Removed, id) })
 	case "clear":
-		v := s.Version
+		v, e := s.Version, s.Epoch
 		s = Empty()
-		s.Version = v
+		s.Version, s.Epoch = v, e
 	case "restore":
 		if a.State == nil {
 			return State{}, fmt.Errorf("%w: restore needs a state", ErrInvalidAction)
 		}
-		if s.Version != 0 {
+		if a.State.Epoch == "" {
+			return State{}, fmt.Errorf("%w: restore needs the backup's epoch", ErrInvalidAction)
+		}
+		// Only a backup of another record may replace this one; a second screen
+		// restoring the same backup gets a conflict.
+		if a.State.Epoch == s.Epoch {
 			return State{}, ErrConflict
 		}
 		r := clone(*a.State)

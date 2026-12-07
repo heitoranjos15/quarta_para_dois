@@ -7,8 +7,8 @@ import { EMPTY_PODCAST, applyAction, hasProgress } from '../components/podcast/p
 const POLL_MS = 1000;
 
 function strip(res: PodcastResponse): PodcastState {
-  const { version, order, main, games, running, removed } = res;
-  return { version, order, main, games, running, removed };
+  const { epoch, version, order, main, games, running, removed } = res;
+  return { epoch, version, order, main, games, running, removed };
 }
 
 function readBackup(key: string): PodcastState | null {
@@ -28,6 +28,7 @@ function readBackup(key: string): PodcastState | null {
 export function usePodcast(season: number, week: number) {
   const storageKey = `podcast:${season}:${week}`;
   const offsetRef = useRef(0);
+  const lastSavedAtRef = useRef(0); // when the last press reply arrived
   const shownRef = useRef<PodcastState | undefined>(undefined);
   const serverRef = useRef<PodcastState | undefined>(undefined); // last state the server confirmed
   const [shown, setShown] = useState<PodcastState | undefined>(undefined);
@@ -39,21 +40,27 @@ export function usePodcast(season: number, week: number) {
     setShown(s);
   }, []);
 
-  /** Takes a state from the server unless the screen already shows a newer one. Version 0 always wins: the server lost the week. */
+  /**
+   * Takes a state from the server unless the screen already shows a newer one
+   * of the same record. A different epoch means the record was recreated, so
+   * it is always taken.
+   */
   const accept = useCallback(
     (res: PodcastResponse) => {
       const s = strip(res);
       const cur = shownRef.current;
-      if (cur && s.version !== 0 && s.version < cur.version) return;
+      if (cur && s.epoch === cur.epoch && s.version < cur.version) return;
       serverRef.current = s;
       show(s);
-      if (s.version === 0) {
-        const backup = readBackup(storageKey);
-        setLostProgress(backup && hasProgress(backup) ? backup : null);
-      } else {
-        setLostProgress(null);
-        localStorage.setItem(storageKey, JSON.stringify(s));
+      // A backup of another record with real progress: the server lost the
+      // week. Keep the backup untouched until someone restores or dismisses.
+      const backup = readBackup(storageKey);
+      if (backup && backup.epoch && backup.epoch !== s.epoch && hasProgress(backup)) {
+        setLostProgress(backup);
+        return;
       }
+      setLostProgress(null);
+      if (s.epoch) localStorage.setItem(storageKey, JSON.stringify(s));
     },
     [show, storageKey],
   );
@@ -64,7 +71,7 @@ export function usePodcast(season: number, week: number) {
       const sent = Date.now();
       const res = await api.getPodcast(season, week);
       offsetRef.current = Date.parse(res.server_time) - (sent + Date.now()) / 2;
-      return res;
+      return { res, sent };
     },
     enabled: !!season && !!week,
     refetchInterval: POLL_MS,
@@ -73,7 +80,8 @@ export function usePodcast(season: number, week: number) {
   });
 
   useEffect(() => {
-    if (query.data) accept(query.data);
+    // A poll sent before the last press was saved can only show an older state.
+    if (query.data && query.data.sent >= lastSavedAtRef.current) accept(query.data.res);
   }, [query.data, query.dataUpdatedAt, accept]);
 
   const serverNow = useCallback(() => Date.now() + offsetRef.current, []);
@@ -83,6 +91,7 @@ export function usePodcast(season: number, week: number) {
       show(applyAction(shownRef.current ?? EMPTY_PODCAST, action, serverNow()));
       api.postPodcastAction(season, week, action).then(
         (res) => {
+          lastSavedAtRef.current = Date.now();
           setSaveError(false);
           accept(res);
         },
@@ -100,5 +109,11 @@ export function usePodcast(season: number, week: number) {
     if (lostProgress) act({ type: 'restore', state: lostProgress });
   }, [act, lostProgress]);
 
-  return { state: shown, serverNow, act, saveError, lostProgress, restore, isLoading: query.isLoading };
+  const dismissLost = useCallback(() => {
+    localStorage.removeItem(storageKey);
+    setLostProgress(null);
+    if (serverRef.current?.epoch) localStorage.setItem(storageKey, JSON.stringify(serverRef.current));
+  }, [storageKey]);
+
+  return { state: shown, serverNow, act, saveError, lostProgress, restore, dismissLost, isLoading: query.isLoading };
 }

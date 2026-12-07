@@ -12,7 +12,7 @@ export function PodcastPage() {
   const season = Number(params.season);
   const week = Number(params.week);
   const { data: games, isLoading: gamesLoading, error } = useGames(season, week);
-  const { state, serverNow, act, saveError, lostProgress, restore, isLoading } = usePodcast(season, week);
+  const { state, serverNow, act, saveError, lostProgress, restore, dismissLost, isLoading } = usePodcast(season, week);
   useTick(250);
 
   const list = games && state ? visibleGames(games, state) : [];
@@ -47,6 +47,9 @@ export function PodcastPage() {
             <span>The server lost this week's progress — Restore from this screen?</span>
             <button type="button" className="rounded-md border border-rule px-2 py-1 font-semibold" onClick={restore}>
               Restore
+            </button>
+            <button type="button" className="rounded-md border border-rule px-2 py-1" onClick={dismissLost}>
+              Dismiss
             </button>
           </div>
         )}

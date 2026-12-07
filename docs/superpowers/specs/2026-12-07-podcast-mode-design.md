@@ -181,11 +181,19 @@ ids in `order` that are no longer in the week are ignored.
 ### Local backup (softens Redis loss)
 
 Each screen keeps the last state it saw in `localStorage`
-(`podcast:{season}:{week}`). If the API returns an empty state (version 0)
-while the local copy has data, the screen shows "The server lost this week's
-progress — Restore from this screen?" and, on yes, sends `restore`. Nothing is
-restored without asking, so "Clear week" doesn't get undone by the other
-host's screen (a cleared state is version > 0, so it never triggers this).
+(`podcast:{season}:{week}`). Every record carries an `epoch`, a random id the
+server sets when it creates the record. If the server's state has a different
+`epoch` from the local copy, and the local copy has progress, the server lost
+the week, even if someone has pressed buttons since. The screen then shows
+"The server lost this week's progress — Restore from this screen?" with
+Restore and Dismiss buttons, and leaves the local copy untouched until one of
+them is pressed. `restore` keeps the backup's `epoch`, so the other screen's
+prompt clears by itself, and a second restore of the same backup gets 409.
+Nothing is restored without asking, and "Clear week" keeps the `epoch`, so a
+cleared week never triggers the prompt.
+
+(Changed after the final review: the first version detected a loss only by
+`version 0`, which a single press after the loss hid.)
 
 ## Left to the builder
 

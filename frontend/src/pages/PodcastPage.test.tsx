@@ -13,6 +13,7 @@ const G3 = game('2026_14_SF_SEA', 'SF', 'SEA', '2026-12-07T20:00:00Z');
 
 const actFn = vi.fn();
 const restoreFn = vi.fn();
+const dismissFn = vi.fn();
 let podcast: { state: PodcastState; saveError: boolean; lostProgress: PodcastState | null };
 
 vi.mock('../hooks/useGames', () => ({ useGames: () => ({ data: [G1, G2, G3], isLoading: false }) }));
@@ -22,6 +23,7 @@ vi.mock('../hooks/usePodcast', () => ({
     serverNow: () => Date.parse('2026-12-07T21:00:00Z'),
     act: actFn,
     restore: restoreFn,
+    dismissLost: dismissFn,
     isLoading: false,
   }),
 }));
@@ -129,6 +131,8 @@ describe('PodcastPage', () => {
     expect(screen.getByText("The server lost this week's progress — Restore from this screen?")).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
     expect(restoreFn).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(dismissFn).toHaveBeenCalled();
   });
 
   it('links back to the week', () => {

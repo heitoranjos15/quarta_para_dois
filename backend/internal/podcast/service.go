@@ -2,6 +2,8 @@ package podcast
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"sync"
 	"time"
 )
@@ -37,8 +39,17 @@ func (s *Service) Do(ctx context.Context, season, week int, a Action) (State, ti
 	if err != nil {
 		return State{}, time.Time{}, err
 	}
+	if next.Epoch == "" {
+		next.Epoch = newEpoch()
+	}
 	if err := s.store.Save(ctx, season, week, next); err != nil {
 		return State{}, time.Time{}, err
 	}
 	return next, at, nil
+}
+
+func newEpoch() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
 }
