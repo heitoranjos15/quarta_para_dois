@@ -135,6 +135,14 @@ describe('PodcastPage', () => {
     expect(dismissFn).toHaveBeenCalled();
   });
 
+  it('opens game details in a new tab', () => {
+    open();
+    const link = screen.getByRole('link', { name: 'Details for NE @ CHI' });
+    expect(link).toHaveAttribute('href', '/game/2026_14_NE_CHI');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
   it('links back to the week', () => {
     open();
     expect(screen.getByRole('link', { name: 'Exit podcast mode' })).toHaveAttribute('href', '/season/2026/week/14');
