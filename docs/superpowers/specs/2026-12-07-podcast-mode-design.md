@@ -85,7 +85,7 @@ Route: `/season/:season/week/:week/podcast` — a link both hosts can open. A
 podcast mode goes back to the normal week view.
 
 ```
- PODCAST MODE · 2026 Week 14     ⏱ 0:42:10  [❚❚]   [Reset] [Clear week]
+ PODCAST MODE · 2026 Week 14     ⏱ 0:42:10  [❚❚]   [End] [Reset]
  ───────────────────────────────────────────────────────────────────────
  ✓ DAL @ GB      FINAL 24–31      12:40   [▶]   [✓]   ▲ ▼
  ✓ KC  @ BUF     FINAL 17–20      09:05   [▶]   [✓]   ▲ ▼
@@ -110,12 +110,12 @@ podcast mode goes back to the normal week view.
 | Game ❚❚ (on the running game) | Pauses that game; main keeps running. |
 | ✓ | Toggles "talked about". If the game is running, it is also paused. |
 | ▲ / ▼ | Moves the card one place. Disabled at the top/bottom. |
-| Reset (next episode) | Main timer back to 0:00 and paused; running game stopped. **Every ✓ game is removed from the list.** The games left keep their order, and their timers go back to 0:00. Asks for confirmation ("Reset for the next episode? 5 checked games will be removed."). |
-| Clear week | Everything back to empty: timers 0, no ✓, kickoff order, removed games back. Asks for confirmation. |
+| End (server action `reset`) | Main timer back to 0:00 and paused; running game stopped. **Every ✓ game is removed from the list.** The games left keep their order, and their timers go back to 0:00. Asks for confirmation ("End this episode? 5 checked games will be removed."). |
+| Reset (server action `clear`) | Everything back to empty: timers 0, no ✓, kickoff order, removed games back. Asks for confirmation ("Reset this week? All games come back and every timer goes to 0:00."). |
 
 "Removed" only hides a game from podcast mode for this week; the game itself
 is untouched and still shows in the normal week view. There is no way to bring
-back a single removed game except "Clear week".
+back a single removed game except "Reset".
 
 ### Stored state (one JSON record per week)
 
@@ -189,8 +189,8 @@ the week, even if someone has pressed buttons since. The screen then shows
 Restore and Dismiss buttons, and leaves the local copy untouched until one of
 them is pressed. `restore` keeps the backup's `epoch`, so the other screen's
 prompt clears by itself, and a second restore of the same backup gets 409.
-Nothing is restored without asking, and "Clear week" keeps the `epoch`, so a
-cleared week never triggers the prompt.
+Nothing is restored without asking, and "Reset" keeps the `epoch`, so a
+reset week never triggers the prompt.
 
 (Changed after the final review: the first version detected a loss only by
 `version 0`, which a single press after the loss hid.)
@@ -209,6 +209,6 @@ cleared week never triggers the prompt.
 - Main ❚❚ also pauses the running game; game ▶ starts the main timer if paused.
 - Reset also puts the remaining games' timers back to 0:00 (a new episode starts clean).
 - Talked-about cards stay in place (dimmed) instead of moving to the bottom.
-- Confirm dialogs on "Reset" and "Clear week" only.
+- Confirm dialogs on "End" and "Reset" only.
 - 1-second polling instead of a push connection.
 - Local backup with a "Restore?" prompt when Redis loses the week.

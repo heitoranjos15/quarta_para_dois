@@ -15,12 +15,13 @@ export function MainTimerBar({
   checkedCount: number;
 }) {
   const running = state.main.started_at !== null;
-  const reset = () => {
+  // "End" ends the episode and readies the next one (server action `reset`); "Reset" starts the week over (server action `clear`).
+  const endEpisode = () => {
     const games = checkedCount === 1 ? '1 checked game' : `${checkedCount} checked games`;
-    if (window.confirm(`Reset for the next episode? ${games} will be removed.`)) onAction({ type: 'reset' });
+    if (window.confirm(`End this episode? ${games} will be removed.`)) onAction({ type: 'reset' });
   };
-  const clear = () => {
-    if (window.confirm('Clear everything for this week?')) onAction({ type: 'clear' });
+  const resetWeek = () => {
+    if (window.confirm('Reset this week? All games come back and every timer goes to 0:00.')) onAction({ type: 'clear' });
   };
 
   return (
@@ -37,11 +38,11 @@ export function MainTimerBar({
           ▶
         </button>
       )}
-      <button type="button" className={btn} onClick={reset}>
-        Reset
+      <button type="button" className={btn} onClick={endEpisode}>
+        End
       </button>
-      <button type="button" className={btn} onClick={clear}>
-        Clear week
+      <button type="button" className={btn} onClick={resetWeek}>
+        Reset
       </button>
     </div>
   );
