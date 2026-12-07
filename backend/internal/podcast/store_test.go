@@ -45,7 +45,9 @@ func TestRedisStoreRoundTrip(t *testing.T) {
 
 func TestRedisStoreErrorSurfaces(t *testing.T) {
 	store, mr := newMiniStore(t)
-	mr.Close()
+	// SetError, not Close: a closed miniredis frees its port, which a parallel
+	// test package can grab, turning the expected error into a clean miss.
+	mr.SetError("boom")
 	_, err := store.Load(context.Background(), 2026, 14)
 	assert.Error(t, err)
 }
