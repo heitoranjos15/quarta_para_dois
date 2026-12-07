@@ -43,6 +43,9 @@ func NewRedisFromURL(url string) (*Redis, error) {
 	return &Redis{client: redis.NewClient(opts)}, nil
 }
 
+// Client exposes the connection for stores that need more than cache semantics.
+func (c *Redis) Client() *redis.Client { return c.client }
+
 func (c *Redis) Get(ctx context.Context, key string, dest any) (bool, error) {
 	data, err := c.client.Get(ctx, key).Bytes()
 	if errors.Is(err, redis.Nil) {
