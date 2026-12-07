@@ -6,7 +6,7 @@ info:
     Read-only NFL game analytics API. Schedules and scores come from ESPN and nflverse's
     games.csv; play-by-play, team stats and drives come from nflverse play-by-play data.
 
-    * No authentication. All endpoints are `GET`.
+    * No authentication. All endpoints are `GET`, except the podcast-mode actions `POST`.
     * Every successful response is wrapped in an envelope: `{ "data": ..., "meta": { "cached", "season" } }`.
     * Every error response is `{ "error": "<message>" }` with a 4xx/5xx status.
     * All JSON keys are snake_case.
@@ -382,6 +382,57 @@ paths:
         "404": { $ref: "#/components/responses/PlaysNotAvailable" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  /api/podcast/{season}/{week}:
+    parameters:
+      - { name: season, in: path, required: true, schema: { type: integer, example: 2026 } }
+      - { name: week, in: path, required: true, schema: { type: integer, minimum: 1, maximum: 22, example: 14 } }
+    get:
+      tags: [Podcast]
+      summary: Podcast-mode state for a week
+      description: An untouched week returns an empty state with `version` 0.
+      operationId: getPodcast
+      responses:
+        "200":
+          description: The week's podcast state
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data: { $ref: "#/components/schemas/PodcastState" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/podcast/{season}/{week}/actions:
+    parameters:
+      - { name: season, in: path, required: true, schema: { type: integer, example: 2026 } }
+      - { name: week, in: path, required: true, schema: { type: integer, minimum: 1, maximum: 22, example: 14 } }
+    post:
+      tags: [Podcast]
+      summary: Apply one podcast-mode action
+      operationId: postPodcastAction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PodcastAction" }
+      responses:
+        "200":
+          description: The new state
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data: { $ref: "#/components/schemas/PodcastState" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409":
+          description: "`restore` sent but the week already has state."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /api/teams/{abbr}/games:
     get:
       tags: [Teams]
@@ -513,6 +564,42 @@ components:
           description: 2 for the regular season, 3 for the postseason. Decode other values defensively.
           example: 2
 
+    PodcastTimer:
+      type: object
+      required: [elapsed_ms, started_at]
+      properties:
+        elapsed_ms: { type: integer, format: int64 }
+        started_at: { type: [string, "null"], format: date-time }
+    PodcastGame:
+      allOf:
+        - $ref: "#/components/schemas/PodcastTimer"
+        - type: object
+          required: [done]
+          properties:
+            done: { type: boolean }
+    PodcastState:
+      type: object
+      required: [version, order, main, games, running, removed]
+      properties:
+        version: { type: integer }
+        order: { type: array, items: { type: string } }
+        main: { $ref: "#/components/schemas/PodcastTimer" }
+        games:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/PodcastGame" }
+        running: { type: string, description: 'Running game id, "" when none.' }
+        removed: { type: array, items: { type: string } }
+        server_time: { type: string, format: date-time, description: Only in responses. }
+    PodcastAction:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [main_play, main_pause, game_play, game_pause, toggle_done, reorder, reset, clear, restore]
+        game_id: { type: string }
+        order: { type: array, items: { type: string } }
+        state: { $ref: "#/components/schemas/PodcastState" }
     Error:
       type: object
       required: [error]

@@ -18,6 +18,7 @@ import (
 	"quarta-para-dois/backend/internal/handlers"
 	"quarta-para-dois/backend/internal/middleware"
 	"quarta-para-dois/backend/internal/nflverse"
+	"quarta-para-dois/backend/internal/podcast"
 	"quarta-para-dois/backend/internal/weather"
 )
 
@@ -66,6 +67,8 @@ func main() {
 	espnClient := espn.NewClient(sharedCache, espn.Options{BaseURL: cfg.ESPNBaseURL})
 	gameService := games.NewService(nflClient, espnClient, nflClient, weather.NewClient(sharedCache, weather.Options{}), nflClient)
 
+	podcastService := podcast.NewService(podcast.NewRedisStore(sharedCache.Client()), time.Now)
+
 	r := chi.NewRouter()
 	r.Use(chimiddleware.RequestID)
 	r.Use(middleware.RequestLogger(logger))
@@ -92,6 +95,10 @@ func main() {
 		r.Get("/games/{gameID}/boxscore", handlers.GameBoxScoreHandler(gameService))
 		r.Get("/games/{gameID}/weather", handlers.GameWeatherHandler(gameService))
 		r.Get("/games/{gameID}", handlers.GameDetailHandler(gameService))
+
+		// Podcast mode: shared running order and timers for one week
+		r.Get("/podcast/{season}/{week}", handlers.PodcastGetHandler(podcastService))
+		r.Post("/podcast/{season}/{week}/actions", handlers.PodcastActionHandler(podcastService))
 
 		// Teams
 		r.Get("/teams/{abbr}/games", handlers.TeamGamesHandler(gameService))

@@ -73,6 +73,8 @@ Errors return a non-2xx status and `{ "error": "<message>" }`.
 | `GET /api/games/{gameID}/plays?quarter=&drive=` | `[QuarterPlays]` | 400, 404, 503 |
 | `GET /api/games/{gameID}/drives` | `DriveSummaryResponse` | 400, 404, 503 |
 | `GET /api/teams/{abbr}/games?season=` | `[Game]` | 503 |
+| `GET /api/podcast/{season}/{week}` (podcast mode) | `PodcastState` | 400, 503 |
+| `POST /api/podcast/{season}/{week}/actions` (podcast mode) | `PodcastState` | 400, 409, 503 |
 | `GET /health` | Plain text `ok`, no envelope | — |
 
 Endpoint notes:
@@ -91,6 +93,9 @@ Endpoint notes:
   - `abbr` is case-insensitive.
   - An unknown team returns 503, not 404.
   - `season` defaults to the current season.
+
+- **`/podcast/{season}/{week}`:** shared state of the website's podcast mode (running order, main timer, per-game timers). A week nobody has used returns an empty state with `version: 0`, not 404. Stored in Redis for 14 days; it may be lost if Redis restarts.
+- **`/podcast/{season}/{week}/actions`:** body is one action, `{"type": ...}`, and the response is the new state. Types: `main_play`, `main_pause`, `game_play`/`game_pause`/`toggle_done` (with `game_id`), `reorder` (with the full `order`), `reset` (main timer to 0, games marked done removed, other game timers to 0), `clear`, `restore` (with `state`; 409 if the week already has state). An unknown type, or a game id outside the week or removed, is 400.
 
 ---
 
@@ -401,6 +406,22 @@ The response is an array with one entry per quarter: `quarter` (Int, 5 = OT), `p
 ### 3.9 DriveResult
 
 `TOUCHDOWN`, `FIELD_GOAL`, `MISSED_FIELD_GOAL`, `PUNT`, `DOWNS`, `INTERCEPTION`, `FUMBLE_LOST`, `SAFETY`, `END_OF_HALF`, `END_OF_GAME`, `OTHER`, or `""`.
+
+### 3.10 PodcastState (`/podcast/{season}/{week}`)
+
+```json
+{
+  "version": 37,
+  "order": ["2026_14_DAL_GB", "2026_14_KC_BUF"],
+  "main": { "elapsed_ms": 2530000, "started_at": "2026-12-07T21:03:12Z" },
+  "games": { "2026_14_DAL_GB": { "elapsed_ms": 760000, "started_at": null, "done": true } },
+  "running": "2026_14_NE_CHI",
+  "removed": [],
+  "server_time": "2026-12-07T21:45:00Z"
+}
+```
+
+A timer's live value is `elapsed_ms + (server now − started_at)`; `started_at` is `null` when paused. `running` is `""` when no game is running. `version` goes up by one on every action. Games of the week missing from `order` follow it in kickoff order; games in `removed` are hidden.
 
 ---
 
