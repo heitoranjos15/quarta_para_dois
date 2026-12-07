@@ -31,6 +31,11 @@ function renderHeader(week: number, opts: { current?: CurrentWeek; season?: numb
 const yardLine = (name: RegExp) => screen.getByRole('link', { name }).querySelector('[data-phase]')!.getAttribute('data-phase');
 
 describe('FieldHeader', () => {
+  it('links to podcast mode for the shown week', () => {
+    renderHeader(6);
+    expect(screen.getByRole('link', { name: 'Podcast mode' })).toHaveAttribute('href', '/season/2026/week/6/podcast');
+  });
+
   it('titles the selected week with its date range and marks it in the strip', () => {
     renderHeader(6);
     expect(screen.getByRole('heading', { name: 'Week 6' })).toBeInTheDocument();

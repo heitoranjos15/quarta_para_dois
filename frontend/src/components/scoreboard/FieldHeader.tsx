@@ -255,6 +255,12 @@ export function FieldHeader({
             Quarta Para Dois
           </Link>
           <div className="flex items-center gap-3">
+            <Link
+              to={`/season/${season}/week/${week}/podcast`}
+              className="rounded-md border border-white/40 px-3 py-1.5 text-sm font-semibold hover:bg-white/20"
+            >
+              Podcast mode
+            </Link>
             <SeasonSelect season={season} />
             <ThemeToggle onDark />
           </div>
