@@ -5,12 +5,13 @@ Date: 2026-12-07 · Status: draft, awaiting approval
 ## Intent
 
 The two hosts of Quarta Para Dois record an episode about one NFL week, spread
-over **two recording days**. They want a screen to run the show from: the
+as **two episodes, recorded on two days**. They want a screen to run the show from: the
 week's games as a running order, a timer for the whole recording, and a timer
 per game so they can see how long they spend on each. Both hosts have the
 screen open at the same time on different machines, so **both must see the
-same state, live**. On day 2 they must see which games they already covered on
-day 1.
+same state, live**. Once the first episode is done they reset: the main timer
+goes back to zero and the games they already covered disappear, so episode 2
+starts from the games that are left.
 
 Success: they open the week in podcast mode, press play on a game, talk, press
 ✓, move to the next one; the other host's screen follows within about a
@@ -29,6 +30,8 @@ second; the next day the ✓ marks and game times are still there.
 - **▲ / ▼ buttons** to move a card up or down the running order.
 - Shared and live: every action from either host shows on the other screen
   within ~1–2 s.
+- A **Reset** button for the next episode: main timer back to 0:00 and every
+  ✓ game removed from the list.
 - State lasts across the two recording days (best effort, see Constraints).
 
 ## Non-goals
@@ -82,7 +85,7 @@ Route: `/season/:season/week/:week/podcast` — a link both hosts can open. A
 podcast mode goes back to the normal week view.
 
 ```
- PODCAST MODE · 2026 Week 14     ⏱ 0:42:10  [❚❚]   [New recording] [Clear week]
+ PODCAST MODE · 2026 Week 14     ⏱ 0:42:10  [❚❚]   [Reset] [Clear week]
  ───────────────────────────────────────────────────────────────────────
  ✓ DAL @ GB      FINAL 24–31      12:40   [▶]   [✓]   ▲ ▼
  ✓ KC  @ BUF     FINAL 17–20      09:05   [▶]   [✓]   ▲ ▼
@@ -107,11 +110,12 @@ podcast mode goes back to the normal week view.
 | Game ❚❚ (on the running game) | Pauses that game; main keeps running. |
 | ✓ | Toggles "talked about". If the game is running, it is also paused. |
 | ▲ / ▼ | Moves the card one place. Disabled at the top/bottom. |
-| New recording | Main timer back to 0:00 and paused; running game paused. Game times, ✓ marks and order are kept. Asks for confirmation. |
-| Clear week | Everything back to empty: timers 0, no ✓, kickoff order. Asks for confirmation. |
+| Reset (next episode) | Main timer back to 0:00 and paused; running game stopped. **Every ✓ game is removed from the list.** The games left keep their order, and their timers go back to 0:00. Asks for confirmation ("Reset for the next episode? 5 checked games will be removed."). |
+| Clear week | Everything back to empty: timers 0, no ✓, kickoff order, removed games back. Asks for confirmation. |
 
-Game times **add up across both days** (a game talked about on both days shows
-the total).
+"Removed" only hides a game from podcast mode for this week; the game itself
+is untouched and still shows in the normal week view. There is no way to bring
+back a single removed game except "Clear week".
 
 ### Stored state (one JSON record per week)
 
@@ -126,7 +130,8 @@ Redis key `podcast:{season}:{week}`, e.g. `podcast:2026:14`, TTL 14 days
   "games": {
     "2026_14_DAL_GB": { "elapsed_ms": 760000, "started_at": null, "done": true }
   },
-  "running": "2026_14_NE_CHI"
+  "running": "2026_14_NE_CHI",
+  "removed": ["2026_14_DAL_GB", "2026_14_KC_BUF"]
 }
 ```
 
@@ -136,7 +141,8 @@ computes the live value itself, so the display is smooth and both screens agree
 without constant writes. `version` goes up by one on every change.
 
 `order` is empty until the first ▲/▼; until then the order is kickoff order.
-Games in the week but missing from `order` are appended in kickoff order;
+Games in `removed` are never shown. Other games in the week but missing from
+`order` are appended in kickoff order;
 ids in `order` that are no longer in the week are ignored.
 
 ### API
@@ -149,7 +155,7 @@ ids in `order` that are no longer in the week are ignored.
   - `{ "type": "game_play", "game_id": "…" }`, `{ "type": "game_pause", "game_id": "…" }`
   - `{ "type": "toggle_done", "game_id": "…" }`
   - `{ "type": "reorder", "order": ["…", "…"] }` (full new order)
-  - `{ "type": "new_recording" }`, `{ "type": "clear" }`
+  - `{ "type": "reset" }`, `{ "type": "clear" }`
   - `{ "type": "restore", "state": { … } }` (see Local backup)
 - The **server's clock** decides every `started_at` and elapsed time; clients
   never send times (except `restore`).
@@ -193,8 +199,8 @@ host's screen (a cleared state is version > 0, so it never triggers this).
 ## Calls I made (for the hosts to check)
 
 - Main ❚❚ also pauses the running game; game ▶ starts the main timer if paused.
-- Game times add up across both days; "New recording" resets only the main timer.
+- Reset also puts the remaining games' timers back to 0:00 (a new episode starts clean).
 - Talked-about cards stay in place (dimmed) instead of moving to the bottom.
-- Confirm dialogs on "New recording" and "Clear week" only.
+- Confirm dialogs on "Reset" and "Clear week" only.
 - 1-second polling instead of a push connection.
 - Local backup with a "Restore?" prompt when Redis loses the week.
