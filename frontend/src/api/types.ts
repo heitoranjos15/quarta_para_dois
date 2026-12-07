@@ -372,3 +372,32 @@ export interface APIResponse<T> {
   data: T;
   meta: { cached: boolean; season: number };
 }
+
+// Podcast mode: shared running order and timers for one week.
+export interface PodcastTimer {
+  elapsed_ms: number;
+  started_at: string | null; // RFC3339, null when paused
+}
+
+export interface PodcastGame extends PodcastTimer {
+  done: boolean;
+}
+
+export interface PodcastState {
+  version: number;
+  order: string[];
+  main: PodcastTimer;
+  games: Record<string, PodcastGame>;
+  running: string; // '' when no game is running
+  removed: string[];
+}
+
+export interface PodcastResponse extends PodcastState {
+  server_time: string;
+}
+
+export type PodcastAction =
+  | { type: 'main_play' | 'main_pause' | 'reset' | 'clear' }
+  | { type: 'game_play' | 'game_pause' | 'toggle_done'; game_id: string }
+  | { type: 'reorder'; order: string[] }
+  | { type: 'restore'; state: PodcastState };

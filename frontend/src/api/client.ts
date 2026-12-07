@@ -7,6 +7,8 @@ import type {
   BoxScore,
   CalendarWeek,
   CurrentWeek,
+  PodcastAction,
+  PodcastResponse,
   TeamComparisonStatsAPI,
   PlayByPlayResponseAPI,
   DriveSummaryResponseAPI,
@@ -98,3 +100,13 @@ export const getCalendar = (season: number) =>
 
 export const getCurrentWeek = () =>
   api.get('api/current-week').json<APIResponse<CurrentWeek>>().then(extractData);
+
+export const getPodcast = (season: number, week: number) =>
+  api.get(`api/podcast/${season}/${week}`).json<APIResponse<PodcastResponse>>().then(extractData);
+
+// No retry: a repeated action (e.g. toggle_done) would undo itself.
+export const postPodcastAction = (season: number, week: number, action: PodcastAction) =>
+  api
+    .post(`api/podcast/${season}/${week}/actions`, { json: action, retry: 0 })
+    .json<APIResponse<PodcastResponse>>()
+    .then(extractData);
