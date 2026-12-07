@@ -86,7 +86,7 @@ describe('PodcastPage', () => {
     expect(screen.getByRole('button', { name: 'Move SF @ SEA down' })).toBeDisabled();
   });
 
-  it('asks before reset', () => {
+  it('asks before ending the episode', () => {
     podcast.state = {
       ...podcast.state,
       games: {
@@ -96,18 +96,18 @@ describe('PodcastPage', () => {
     };
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     open();
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
-    expect(confirm).toHaveBeenCalledWith('Reset for the next episode? 2 checked games will be removed.');
+    fireEvent.click(screen.getByRole('button', { name: 'End' }));
+    expect(confirm).toHaveBeenCalledWith('End this episode? 2 checked games will be removed.');
     expect(actFn).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    fireEvent.click(screen.getByRole('button', { name: 'End' }));
     expect(actFn).toHaveBeenCalledWith({ type: 'reset' });
   });
 
-  it('asks before clearing the week', () => {
+  it('asks before resetting the week', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     open();
-    fireEvent.click(screen.getByRole('button', { name: 'Clear week' }));
-    expect(confirm).toHaveBeenCalledWith('Clear everything for this week?');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(confirm).toHaveBeenCalledWith('Reset this week? All games come back and every timer goes to 0:00.');
     expect(actFn).toHaveBeenCalledWith({ type: 'clear' });
   });
 
@@ -133,6 +133,14 @@ describe('PodcastPage', () => {
     expect(restoreFn).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(dismissFn).toHaveBeenCalled();
+  });
+
+  it('opens game details in a new tab', () => {
+    open();
+    const link = screen.getByRole('link', { name: 'Details for NE @ CHI' });
+    expect(link).toHaveAttribute('href', '/game/2026_14_NE_CHI');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
   it('links back to the week', () => {

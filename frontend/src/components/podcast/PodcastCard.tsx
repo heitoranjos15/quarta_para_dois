@@ -1,4 +1,5 @@
 import { clsx } from 'clsx';
+import { Link } from 'react-router-dom';
 import type { Game, PodcastAction, PodcastState } from '../../api/types';
 import { TeamSwatch } from '../ui/TeamSwatch';
 import { useTeamColors } from '../../utils/teamColors';
@@ -60,6 +61,16 @@ export function PodcastCard({
         {formatDuration(g ? elapsedMs(g, serverNow()) : 0)}
       </span>
       <div className="flex gap-1">
+        <Link
+          to={`/game/${id}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={clsx(base, idle)}
+          aria-label={`Details for ${name}`}
+          title="Game details (new tab)"
+        >
+          Details ↗
+        </Link>
         {running ? (
           <button type="button" className={clsx(base, idle)} aria-label={`Pause ${name}`} onClick={() => onAction({ type: 'game_pause', game_id: id })}>
             ❚❚
